@@ -42,6 +42,8 @@ class Header(object):
                 self.add_type(Struct(self, elem))
             elif elem.tag == "xidtype":
                 self.add_type(XIDType(elem))
+            elif elem.tag == "enum":
+                self.add_type(Enum(self, elem))
             elif elem.tag == "typedef":
                 self.types[elem.attrib["newname"]] = (
                     self.get_type(elem.attrib["oldname"]))
@@ -67,6 +69,14 @@ class Header(object):
                 return header.types[wanttype]
         raise TypeNotFoundError, "Type '%s' not found" % wanttype
 
+    def parse_expression(self, elem):
+        if elem.tag == "value":
+            return Value(elem)
+        elif elem.tag == "bit":
+            return Bit(elem)
+        else:
+            raise Exception, "Unsupported expression type %s" % ET.tostring(elem)
+
 class PrimitiveType(object):
     def __init__(self, name):
         self.name = name
@@ -86,7 +96,7 @@ class Struct(Type):
                 self.contents.append(Field(header, subelem))
             elif subelem.tag == "fd":
                 self.contents.append(FD(header, subelem))
-            
+
 class Pad(object):
     def __init__(self, elem):
         self.bytes = elem.attrib["bytes"]
@@ -116,6 +126,26 @@ class FD(object):
 
 class XIDType(Type):
     pass
+
+class Enum(Type):
+    def __init__(self, header, elem):
+        super(Enum, self).__init__(elem)
+        self.values = { }
+        for item in elem:
+            if elem.tag == "item":
+                self.values[item.attrib["name"]] = (
+                    header.parse_expression(item[0]))
+
+class Expression(object):
+    pass
+
+class Value(Expression):
+    def __init__(self, elem):
+        self.value = int(elem.text)
+
+class Bit(Value):
+    def __init__(self, elem):
+        self.value = 1 << int(elem.text)
 
 def main():
     parser = argparse.ArgumentParser(description="xtruss code generator")
