@@ -26,9 +26,12 @@ class Header(object):
         self.headers = { self.header_name: self }
         if self.header_name != "xproto":
             self.import_header("xproto")
+        self.types = { }
         for elem in root:
             if elem.tag == "import":
                 self.import_header(elem.text)
+            elif elem.tag == "xidtype":
+                self.add_type(XIDType(elem))
 
     def import_header(self, other_header):
         for dir in cfg.include_dir:
@@ -40,6 +43,15 @@ class Header(object):
                 if e.errno != ENOENT: raise
         raise HeaderNotFoundError, ("Header '%s' not found on include path" %
                                     other_header)
+    def add_type(self, newtype):
+        self.types[newtype.name] = newtype
+
+class Type(object):
+    def __init__(self, elem):
+        self.name = elem.attrib["name"]
+
+class XIDType(Type):
+    pass
 
 def main():
     parser = argparse.ArgumentParser(description="xtruss code generator")
@@ -49,7 +61,7 @@ def main():
     global cfg
     cfg = parser.parse_args()
     cfg.include_dir = [path.dirname(cfg.source)] + cfg.include_dir
-    print Header(cfg.source)
+    print Header(cfg.source).types
 
 try:
     main()
