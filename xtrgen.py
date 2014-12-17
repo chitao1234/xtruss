@@ -23,7 +23,8 @@ class TypeNotFoundError(Exception):
 class Header(object):
     primitive_types = [ "BOOL", "BYTE",
                         "CARD8", "CARD16", "CARD32",
-                        "INT16", "INT32" ]
+                        "INT8", "INT16", "INT32",
+                        "char" ]
     def __init__(self, file):
         root = ET.parse(file).getroot()
         if root.tag != "xcb":
@@ -40,8 +41,14 @@ class Header(object):
                 self.import_header(elem.text)
             elif elem.tag == "struct":
                 self.add_type(Struct(self, elem))
+            elif elem.tag == "union":
+                self.add_type(Union(self, elem))
+            elif elem.tag == "request":
+                self.add_type(Request(self, elem))
             elif elem.tag == "xidtype":
                 self.add_type(XIDType(elem))
+            elif elem.tag == "xidunion":
+                self.add_type(XIDUnion(self, elem))
             elif elem.tag == "enum":
                 self.add_type(Enum(self, elem))
             elif elem.tag == "typedef":
@@ -83,6 +90,8 @@ class PrimitiveType(object):
 
 class Type(object):
     def __init__(self, elem):
+        self.setname(elem)
+    def setname(self, elem):
         self.name = elem.attrib["name"]
 
 class Struct(Type):
@@ -96,6 +105,25 @@ class Struct(Type):
                 self.contents.append(Field(header, subelem))
             elif subelem.tag == "fd":
                 self.contents.append(FD(header, subelem))
+
+class Union(Struct):
+    pass
+
+class Request(Struct):
+    def __init__(self, header, elem):
+        super(Request, self).__init__(header, elem)
+        self.opcode = elem.attrib["opcode"]
+        self.reply = None
+        replyelem = elem.find("./reply")
+        if replyelem != None:
+            self.reply = Reply(header, replyelem, self.opcode)
+
+class Reply(Struct):
+    def __init__(self, header, elem, opcode):
+        super(Reply, self).__init__(header, elem)
+        self.opcode = opcode
+    def setname(self, elem):
+        pass
 
 class Pad(object):
     def __init__(self, elem):
@@ -126,6 +154,14 @@ class FD(object):
 
 class XIDType(Type):
     pass
+
+class XIDUnion(Type):
+    def __init__(self, header, elem):
+        super(XIDUnion, self).__init__(elem)
+        self.members = [ ]
+        for subelem in elem:
+            if subelem.tag == "type":
+                self.members.append(header.get_type(subelem.text))
 
 class Enum(Type):
     def __init__(self, header, elem):
