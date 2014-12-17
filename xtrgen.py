@@ -17,7 +17,13 @@ class FormatError(Exception):
 class HeaderNotFoundError(Exception):
     pass
 
+class TypeNotFoundError(Exception):
+    pass
+
 class Header(object):
+    primitive_types = [ "BOOL", "BYTE",
+                        "CARD8", "CARD16", "CARD32",
+                        "INT16", "INT32" ]
     def __init__(self, file):
         root = ET.parse(file).getroot()
         if root.tag != "xcb":
@@ -27,11 +33,18 @@ class Header(object):
         if self.header_name != "xproto":
             self.import_header("xproto")
         self.types = { }
+        for typename in self.primitive_types:
+            self.types[typename] = PrimitiveType(typename)
         for elem in root:
             if elem.tag == "import":
                 self.import_header(elem.text)
+            elif elem.tag == "struct":
+                self.add_type(Struct(self, elem))
             elif elem.tag == "xidtype":
                 self.add_type(XIDType(elem))
+            elif elem.tag == "typedef":
+                self.types[elem.attrib["newname"]] = (
+                    self.get_type(elem.attrib["oldname"]))
 
     def import_header(self, other_header):
         for dir in cfg.include_dir:
@@ -45,10 +58,41 @@ class Header(object):
                                     other_header)
     def add_type(self, newtype):
         self.types[newtype.name] = newtype
+    def get_type(self, wanttype):
+        if ":" in wanttype:
+            headername, typename = wanttype.split(":")
+            return self.headers[headername].types[typename]
+        for header in self.headers.values():
+            if wanttype in header.types:
+                return header.types[wanttype]
+        raise TypeNotFoundError, "Type '%s' not found" % wanttype
+
+class PrimitiveType(object):
+    def __init__(self, name):
+        self.name = name
 
 class Type(object):
     def __init__(self, elem):
         self.name = elem.attrib["name"]
+
+class Struct(Type):
+    def __init__(self, header, elem):
+        super(Struct, self).__init__(elem)
+        self.contents = [ ]
+        for subelem in elem:
+            if subelem.tag == "pad":
+                self.contents.append(Pad(subelem))
+            if subelem.tag == "field":
+                self.contents.append(Field(header, subelem))
+            
+class Pad(object):
+    def __init__(self, elem):
+        self.bytes = elem.attrib["bytes"]
+
+class Field(object):
+    def __init__(self, header, elem):
+        self.name = elem.attrib["name"]
+        self.type = header.get_type(elem.attrib["type"])
 
 class XIDType(Type):
     pass
@@ -65,7 +109,7 @@ def main():
 
 try:
     main()
-except Exception as e:
-    exit(e)
+#except Exception as e:
+#    exit(e)
 except KeyboardInterrupt:
     exit(129)
