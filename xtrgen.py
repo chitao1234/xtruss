@@ -82,17 +82,37 @@ class Struct(Type):
         for subelem in elem:
             if subelem.tag == "pad":
                 self.contents.append(Pad(subelem))
-            if subelem.tag == "field":
+            elif subelem.tag == "field":
                 self.contents.append(Field(header, subelem))
+            elif subelem.tag == "fd":
+                self.contents.append(FD(header, subelem))
             
 class Pad(object):
     def __init__(self, elem):
         self.bytes = elem.attrib["bytes"]
+        self.align = 1
+        if "align" in elem.attrib: self.align = elem.attrib["align"]
 
 class Field(object):
     def __init__(self, header, elem):
         self.name = elem.attrib["name"]
+        self.enum = None
+        self.altenum = None
+        self.mask = None
+        self.altmask = None
         self.type = header.get_type(elem.attrib["type"])
+        if "enum" in elem.attrib:
+            self.enum = elem.attrib["enum"]
+        if "altenum" in elem.attrib:
+            self.enum = elem.attrib["altenum"]
+        if "mask" in elem.attrib:
+            self.enum = elem.attrib["mask"]
+        if "altmask" in elem.attrib:
+            self.enum = elem.attrib["altmask"]
+
+class FD(object):
+    def __init__(self, header, elem):
+        self.name = elem.attrib["name"]
 
 class XIDType(Type):
     pass
