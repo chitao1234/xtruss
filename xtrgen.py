@@ -7,7 +7,7 @@ import sys
 
 import xml.etree.ElementTree as ET
 
-def cstr(s):
+def c_str(s):
     # FIXME
     return '"%s"' % s
 
@@ -25,6 +25,10 @@ class Header(object):
         self.header_name = root.attrib["header"]
         self.headers = { self.header_name: self,
                          "__primitive_types__": PrimitiveTypes() }
+        self.extension_name = ""
+        if "extension-name" in root.attrib:
+            self.extension_name = root.attrib["extension-name"]
+            self.c_tag = "EXT_" + self.extension_name.upper()
         self.import_header("xproto")
         self.types = { }
         for elem in root:
@@ -124,8 +128,19 @@ class Request(Struct):
         self.opcode = elem.attrib["opcode"]
         self.reply = None
         replyelem = elem.find("./reply")
+        self.displayname = header.extension_name + self.name
+        self.header = header
+        self.reply = None
         if replyelem != None:
             self.reply = Reply(header, replyelem, self.opcode)
+    def c_requestparser(self):
+        ret = ("case %s | %s:\n" %
+               (self.header.c_tag, str(self.opcode)))
+        ret += ("  xlog_request_name(xl, req, %s, TRUE)\n" %
+                c_str(self.displayname))
+        if self.reply:
+            ret += "  req->replies = 1;\n"
+        return ret
 
 class Reply(Struct):
     def __init__(self, header, elem, opcode):
@@ -200,7 +215,9 @@ def main():
     global cfg
     cfg = parser.parse_args()
     cfg.include_dir = [path.dirname(cfg.source)] + cfg.include_dir
-    print Header(cfg.source).types
+    for t in Header(cfg.source).types.values():
+        if hasattr(t, "c_requestparser"):
+            print t.c_requestparser()
 
 try:
     main()
