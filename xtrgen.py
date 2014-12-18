@@ -182,7 +182,10 @@ class Reply(Struct):
         ret = ("case %s | %s:\n" %
                (self.header.c_tag, str(self.request.opcode)))
         ret += ("  /* %s */\n" % self.request.displayname)
-        ret += self.xtruss_structparser(offset=7)
+        class ReplyOffset(int):
+            def __add__(self, other):
+                return 8 - 1 + other
+        ret += self.xtruss_structparser(ReplyOffset(1))
         ret += "  break;\n"
         return ret
 
