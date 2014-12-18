@@ -89,6 +89,11 @@ class Header(object):
         requests = [r for r in self.types.values() if isinstance(r, Request)]
         requests.sort(key=lambda x: x.opcode)
         return "\n".join([r.xtruss_requestparser() for r in requests])
+    def xtruss_replyparser(self):
+        requests = [r for r in self.types.values()
+                    if isinstance(r, Request) and r.reply]
+        requests.sort(key=lambda x: x.opcode)
+        return "\n".join([r.reply.xtruss_replyparser() for r in requests])
 
 class PrimitiveTypes(Header):
     def __init__(self):
@@ -112,7 +117,7 @@ class PrimitiveType(object):
         self.xtruss_format = xtruss_format
         self.size = size
     def xtruss_fieldparser(self, name, offset):
-        return "xlog_param(xl, %s, %s, FETCH%d(data, %s));\n" % (
+        return "  xlog_param(xl, %s, %s, FETCH%d(data, %s));\n" % (
             c_str(name), self.xtruss_format, self.size * 8, str(offset))
 
 class Type(object):
@@ -136,7 +141,7 @@ class Struct(Type):
         ret = ""
         for c in self.contents:
             ret += c.xtruss_fieldparser(offset)
-            offset += c.type.size
+            offset += c.size()
         return ret
 
 class Union(Struct):
@@ -152,7 +157,7 @@ class Request(Struct):
         self.header = header
         self.reply = None
         if replyelem != None:
-            self.reply = Reply(header, replyelem, self.opcode)
+            self.reply = Reply(header, replyelem, self)
     def xtruss_requestparser(self):
         ret = ("case %s | %s:\n" %
                (self.header.c_tag, str(self.opcode)))
@@ -165,16 +170,28 @@ class Request(Struct):
         return ret
 
 class Reply(Struct):
-    def __init__(self, header, elem, opcode):
+    def __init__(self, header, elem, request):
         super(Reply, self).__init__(header, elem)
-        self.opcode = opcode
+        self.request = request
+        self.header = header
     def setname(self, elem):
         pass
+    def xtruss_replyparser(self):
+        ret = ("case %s | %s:\n" %
+               (self.header.c_tag, str(self.request.opcode)))
+        ret += ("  /* %s */\n" % self.request.displayname)
+        ret += self.xtruss_structparser(offset=7)
+        ret += "  break;\n"
+        return ret
 
 class Pad(object):
     def __init__(self, elem):
-        self.align = elem.attrib.get("align", 1)
-        self.bytes = elem.attrib.get("bytes", 0)
+        self.align = int(elem.attrib.get("align", 1))
+        self.bytes = int(elem.attrib.get("bytes", 0))
+    def xtruss_fieldparser(self, offset):
+        return ""
+    def size(self):
+        return self.bytes
 
 class Field(object):
     def __init__(self, header, elem):
@@ -194,6 +211,8 @@ class Field(object):
             self.enum = elem.attrib["altmask"]
     def xtruss_fieldparser(self, offset):
         return self.type.xtruss_fieldparser(self.name, offset)
+    def size(self):
+        return self.type.size
 
 class FD(object):
     def __init__(self, header, elem):
@@ -239,7 +258,10 @@ def main():
     cfg = parser.parse_args()
     cfg.include_dir = [path.dirname(cfg.source)] + cfg.include_dir
 
+    print "/* REQUESTS */"
     print Header(cfg.source).xtruss_requestparser()
+    print "/* REPLIES */"
+    print Header(cfg.source).xtruss_replyparser()
 
 try:
     main()
