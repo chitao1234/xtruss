@@ -91,20 +91,29 @@ class Header(object):
         return "\n".join([r.xtruss_requestparser() for r in requests])
 
 class PrimitiveTypes(Header):
-    primitive_types = [ "BOOL", "BYTE",
-                        "CARD8", "CARD16", "CARD32",
-                        "INT8", "INT16", "INT32",
-                        "char" ]
     def __init__(self):
         self.header_name = "__primitive_types__"
         self.headers = { self.header_name: self }
-        self.types = { }
-        for typename in self.primitive_types:
-            self.types[typename] = PrimitiveType(typename)
+        self.types = {
+            "BOOL": PrimitiveType("BOOL", xtruss_format="BOOLEAN", size=1),
+            "BYTE": PrimitiveType("BYTE", xtruss_format="HEX8", size=1),
+            "CARD8": PrimitiveType("CARD8", xtruss_format="DECU", size=1),
+            "CARD16": PrimitiveType("CARD16", xtruss_format="DECU", size=2),
+            "CARD32": PrimitiveType("CARD32", xtruss_format="DECU", size=4),
+            "INT8": PrimitiveType("INT8", xtruss_format="DEC8", size=1),
+            "INT16": PrimitiveType("INT16", xtruss_format="DEC16", size=1),
+            "INT32": PrimitiveType("INT32", xtruss_format="DEC32", size=1),
+            "char": PrimitiveType("char", xtruss_format="HEX8", size=1),
+        }
 
 class PrimitiveType(object):
-    def __init__(self, name):
+    def __init__(self, name, xtruss_format=None, size=0):
         self.name = name
+        self.xtruss_format = xtruss_format
+        self.size = size
+    def xtruss_fieldparser(self, name, offset):
+        return "xlog_param(xl, %s, %s, FETCH%d(data, %s));\n" % (
+            c_str(name), self.xtruss_format, self.size * 8, str(offset))
 
 class Type(object):
     def __init__(self, elem):
@@ -123,6 +132,12 @@ class Struct(Type):
                 self.contents.append(Field(header, subelem))
             elif subelem.tag == "fd":
                 self.contents.append(FD(header, subelem))
+    def xtruss_structparser(self, offset = 0):
+        ret = ""
+        for c in self.contents:
+            ret += c.xtruss_fieldparser(offset)
+            offset += c.type.size
+        return ret
 
 class Union(Struct):
     pass
@@ -143,6 +158,7 @@ class Request(Struct):
                (self.header.c_tag, str(self.opcode)))
         ret += ("  xlog_request_name(xl, req, %s, TRUE)\n" %
                 c_str(self.displayname))
+        ret += self.xtruss_structparser(offset=4)
         if self.reply:
             ret += "  req->replies = 1;\n"
         ret += "  break;\n"
@@ -176,6 +192,8 @@ class Field(object):
             self.enum = elem.attrib["mask"]
         if "altmask" in elem.attrib:
             self.enum = elem.attrib["altmask"]
+    def xtruss_fieldparser(self, offset):
+        return self.type.xtruss_fieldparser(self.name, offset)
 
 class FD(object):
     def __init__(self, header, elem):
