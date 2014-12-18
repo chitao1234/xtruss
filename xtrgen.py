@@ -106,8 +106,8 @@ class PrimitiveTypes(Header):
             "CARD16": PrimitiveType("CARD16", xtruss_format="DECU", size=2),
             "CARD32": PrimitiveType("CARD32", xtruss_format="DECU", size=4),
             "INT8": PrimitiveType("INT8", xtruss_format="DEC8", size=1),
-            "INT16": PrimitiveType("INT16", xtruss_format="DEC16", size=1),
-            "INT32": PrimitiveType("INT32", xtruss_format="DEC32", size=1),
+            "INT16": PrimitiveType("INT16", xtruss_format="DEC16", size=2),
+            "INT32": PrimitiveType("INT32", xtruss_format="DEC32", size=4),
             "char": PrimitiveType("char", xtruss_format="HEX8", size=1),
         }
 
