@@ -218,8 +218,11 @@ class FD(object):
     def __init__(self, header, elem):
         self.name = elem.attrib["name"]
 
-class XIDType(Type):
-    pass
+class XIDType(PrimitiveType):
+    def __init__(self, elem):
+        self.name = elem.attrib["name"]
+        self.xtruss_format = self.name
+    size = 4
 
 class XIDUnion(Type):
     def __init__(self, header, elem):
