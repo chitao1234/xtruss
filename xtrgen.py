@@ -31,8 +31,7 @@ class Header(object):
             raise FormatError, "Not an xcb/proto file"
         self.header_name = root.attrib["header"]
         self.headers = { self.header_name: self }
-        if self.header_name != "xproto":
-            self.import_header("xproto")
+        self.import_header("xproto")
         self.types = { }
         for typename in self.primitive_types:
             self.types[typename] = PrimitiveType(typename)
