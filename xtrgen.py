@@ -56,6 +56,7 @@ class Header(object):
                     self.get_type(elem.attrib["oldname"]))
 
     def import_header(self, other_header):
+        if other_header in self.headers: return
         for dir in cfg.include_dir:
             try:
                 fn = path.join(dir, other_header + ".xml")
