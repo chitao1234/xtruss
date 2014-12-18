@@ -157,9 +157,8 @@ class Reply(Struct):
 
 class Pad(object):
     def __init__(self, elem):
-        self.bytes = elem.attrib["bytes"]
-        self.align = 1
-        if "align" in elem.attrib: self.align = elem.attrib["align"]
+        self.align = elem.attrib.get("align", 1)
+        self.bytes = elem.attrib.get("bytes", 0)
 
 class Field(object):
     def __init__(self, header, elem):
