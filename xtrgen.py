@@ -17,9 +17,6 @@ class FormatError(Exception):
 class HeaderNotFoundError(Exception):
     pass
 
-class TypeNotFoundError(Exception):
-    pass
-
 class Header(object):
     def __init__(self, file):
         root = ET.parse(file).getroot()
@@ -66,10 +63,15 @@ class Header(object):
         if ":" in wanttype:
             headername, typename = wanttype.split(":")
             return self.headers[headername].types[typename]
+        gottypes = [ ]
         for header in self.headers.values():
             if wanttype in header.types:
-                return header.types[wanttype]
-        raise TypeNotFoundError, "Type '%s' not found" % wanttype
+                gottypes.append(header.types[wanttype])
+        if len(gottypes) == 0:
+            raise FormatError, "Type '%s' not found" % wanttype
+        if len(gottypes) > 1:
+            raise FormatError, "Type '%s' is ambiguous" % wanttype
+        return gottypes[0]
 
     def parse_expression(self, elem):
         if elem.tag == "value":
