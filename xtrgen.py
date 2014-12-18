@@ -21,20 +21,15 @@ class TypeNotFoundError(Exception):
     pass
 
 class Header(object):
-    primitive_types = [ "BOOL", "BYTE",
-                        "CARD8", "CARD16", "CARD32",
-                        "INT8", "INT16", "INT32",
-                        "char" ]
     def __init__(self, file):
         root = ET.parse(file).getroot()
         if root.tag != "xcb":
             raise FormatError, "Not an xcb/proto file"
         self.header_name = root.attrib["header"]
-        self.headers = { self.header_name: self }
+        self.headers = { self.header_name: self,
+                         "__primitive_types__": PrimitiveTypes() }
         self.import_header("xproto")
         self.types = { }
-        for typename in self.primitive_types:
-            self.types[typename] = PrimitiveType(typename)
         for elem in root:
             if elem.tag == "import":
                 self.import_header(elem.text)
@@ -83,6 +78,18 @@ class Header(object):
             return Bit(elem)
         else:
             raise Exception, "Unsupported expression type %s" % ET.tostring(elem)
+
+class PrimitiveTypes(Header):
+    primitive_types = [ "BOOL", "BYTE",
+                        "CARD8", "CARD16", "CARD32",
+                        "INT8", "INT16", "INT32",
+                        "char" ]
+    def __init__(self):
+        self.header_name = "__primitive_types__"
+        self.headers = { self.header_name: self }
+        self.types = { }
+        for typename in self.primitive_types:
+            self.types[typename] = PrimitiveType(typename)
 
 class PrimitiveType(object):
     def __init__(self, name):
