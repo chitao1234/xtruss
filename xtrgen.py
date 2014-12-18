@@ -111,20 +111,22 @@ class PrimitiveTypes(Header):
             "char": PrimitiveType("char", xtruss_format="HEX8", size=1),
         }
 
-class PrimitiveType(object):
-    def __init__(self, name, xtruss_format=None, size=0):
-        self.name = name
-        self.xtruss_format = xtruss_format
-        self.size = size
-    def xtruss_fieldparser(self, name, offset):
-        return "  xlog_param(xl, %s, %s, FETCH%d(data, %s));\n" % (
-            c_str(name), self.xtruss_format, self.size * 8, str(offset))
-
 class Type(object):
     def __init__(self, elem):
         self.setname(elem)
     def setname(self, elem):
         self.name = elem.attrib["name"]
+
+class ScalarType(Type):
+    def xtruss_fieldparser(self, name, offset):
+        return "  xlog_param(xl, %s, %s, FETCH%d(data, %s));\n" % (
+            c_str(name), self.xtruss_format, self.size * 8, str(offset))
+
+class PrimitiveType(ScalarType):
+    def __init__(self, name, xtruss_format=None, size=0):
+        self.name = name
+        self.xtruss_format = xtruss_format
+        self.size = size
 
 class Struct(Type):
     def __init__(self, header, elem):
@@ -218,13 +220,13 @@ class FD(object):
     def __init__(self, header, elem):
         self.name = elem.attrib["name"]
 
-class XIDType(PrimitiveType):
+class XIDType(ScalarType):
     def __init__(self, elem):
-        self.name = elem.attrib["name"]
+        super(XIDType, self).__init__(elem)
         self.xtruss_format = self.name
     size = 4
 
-class XIDUnion(Type):
+class XIDUnion(XIDType):
     def __init__(self, header, elem):
         super(XIDUnion, self).__init__(elem)
         self.members = [ ]
