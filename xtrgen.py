@@ -85,6 +85,11 @@ class Header(object):
         else:
             raise Exception, "Unsupported expression type %s" % ET.tostring(elem)
 
+    def xtruss_requestparser(self):
+        requests = [r for r in self.types.values() if isinstance(r, Request)]
+        requests.sort(key=lambda x: x.opcode)
+        return "\n".join([r.xtruss_requestparser() for r in requests])
+
 class PrimitiveTypes(Header):
     primitive_types = [ "BOOL", "BYTE",
                         "CARD8", "CARD16", "CARD32",
@@ -125,7 +130,7 @@ class Union(Struct):
 class Request(Struct):
     def __init__(self, header, elem):
         super(Request, self).__init__(header, elem)
-        self.opcode = elem.attrib["opcode"]
+        self.opcode = int(elem.attrib["opcode"])
         self.reply = None
         replyelem = elem.find("./reply")
         self.displayname = header.extension_name + self.name
@@ -133,13 +138,14 @@ class Request(Struct):
         self.reply = None
         if replyelem != None:
             self.reply = Reply(header, replyelem, self.opcode)
-    def c_requestparser(self):
+    def xtruss_requestparser(self):
         ret = ("case %s | %s:\n" %
                (self.header.c_tag, str(self.opcode)))
         ret += ("  xlog_request_name(xl, req, %s, TRUE)\n" %
                 c_str(self.displayname))
         if self.reply:
             ret += "  req->replies = 1;\n"
+        ret += "  break;\n"
         return ret
 
 class Reply(Struct):
@@ -215,9 +221,8 @@ def main():
     global cfg
     cfg = parser.parse_args()
     cfg.include_dir = [path.dirname(cfg.source)] + cfg.include_dir
-    for t in Header(cfg.source).types.values():
-        if hasattr(t, "c_requestparser"):
-            print t.c_requestparser()
+
+    print Header(cfg.source).xtruss_requestparser()
 
 try:
     main()
