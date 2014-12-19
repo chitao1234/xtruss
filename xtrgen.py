@@ -79,9 +79,9 @@ class Header(object):
 
     def parse_expression(self, elem):
         if elem.tag == "value":
-            return Value(elem)
+            return int(elem)
         elif elem.tag == "bit":
-            return Bit(elem)
+            1 << int(elem.text)
         else:
             raise Exception, "Unsupported expression type %s" % ET.tostring(elem)
 
@@ -245,17 +245,12 @@ class Enum(Type):
             if elem.tag == "item":
                 self.values[item.attrib["name"]] = (
                     header.parse_expression(item[0]))
+    def xtruss_enum(self):
+        return ", ".join(["%s, %s" % (c_str(n), v)
+                          for n, v in self.values.items()])
 
 class Expression(object):
     pass
-
-class Value(Expression):
-    def __init__(self, elem):
-        self.value = int(elem.text)
-
-class Bit(Value):
-    def __init__(self, elem):
-        self.value = 1 << int(elem.text)
 
 def main():
     parser = argparse.ArgumentParser(description="xtruss code generator")
