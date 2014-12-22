@@ -14,6 +14,9 @@ def c_str(s):
 class FormatError(Exception):
     pass
 
+class TypeNotFoundError(LookupError):
+    pass
+
 class HeaderNotFoundError(Exception):
     pass
 
@@ -72,7 +75,7 @@ class Header(object):
             if wanttype in header.types:
                 gottypes.append(header.types[wanttype])
         if len(gottypes) == 0:
-            raise FormatError, "Type '%s' not found" % wanttype
+            raise TypeNotFoundError, wanttype
         if len(gottypes) > 1:
             raise FormatError, "Type '%s' is ambiguous" % wanttype
         return gottypes[0]
