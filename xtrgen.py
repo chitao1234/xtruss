@@ -35,6 +35,9 @@ class Header(object):
         self.import_header("xproto")
         self.types = { }
         for elem in root:
+            self.load_elem(elem)
+
+    def load_elem(self, elem):
             if elem.tag == "import":
                 self.import_header(elem.text)
             elif elem.tag == "struct":
