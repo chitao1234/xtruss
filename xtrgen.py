@@ -100,9 +100,12 @@ class Header(object):
             raise FormatError, "Type '%s' is ambiguous" % wanttype
         return gottypes[0]
 
-    def parse_expression(self, elem, context=None):
-        if elem.tag == "fieldref":
-            return FieldRef(elem, context)
+    @classmethod
+    def parse_expression(self, elem, container=None):
+        if elem.tag == "op":
+            return Op(elem, container)
+        elif elem.tag == "fieldref":
+            return FieldRef(elem, container)
         elif elem.tag == "value":
             return int(elem.text)
         elif elem.tag == "bit":
@@ -134,6 +137,7 @@ class PrimitiveTypes(Header):
             "INT16": PrimitiveType("INT16", xtruss_format="DEC16", size=2),
             "INT32": PrimitiveType("INT32", xtruss_format="DEC32", size=4),
             "char": PrimitiveType("char", xtruss_format="HEX8", size=1),
+            "void": PrimitiveType("void", xtruss_format="HEX8", size=1),
         }
 
 class Type(object):
@@ -163,13 +167,21 @@ class Struct(Type):
     def __init__(self, header, elem):
         super(Struct, self).__init__(elem)
         self.contents = [ ]
+        self.fieldnames = { }
         for subelem in elem:
             if subelem.tag == "pad":
-                self.contents.append(Pad(subelem))
+                member = Pad(subelem)
             elif subelem.tag == "field":
-                self.contents.append(Field(header, subelem))
+                member = Field(header, self, subelem)
             elif subelem.tag == "fd":
-                self.contents.append(FD(header, subelem))
+                member = FD(header, self, subelem)
+            elif subelem.tag == "list":
+                member = List(header, self, subelem)
+            else:
+                continue
+            self.contents.append(member)
+            if hasattr(member, 'name'):
+                self.fieldnames[member.name] = member
         self.size = sum([x.size() for x in self.contents])
     def xtruss_structparser(self, offset = 0):
         ret = ""
@@ -182,6 +194,11 @@ class Struct(Type):
                 "  xlog_param(xl, %s, SETBEGIN);\n" % (c_str(field.name),)+
                 self.xtruss_structparser(offset) +
                 "  xlog_set_end(xl)\n")
+    def offsetof(self, field):
+        return sum([x.size() 
+                    for x in self.contents[:self.contents.index(field)]])
+    def get_field(self, fieldname):
+        return self.fieldnames[fieldname]
 
 class Union(Struct):
     pass
@@ -236,7 +253,7 @@ class Pad(object):
         return self.bytes
 
 class Field(object):
-    def __init__(self, header, elem):
+    def __init__(self, header, container, elem):
         self.name = elem.attrib["name"]
         self.enum = None
         self.altenum = None
@@ -257,8 +274,21 @@ class Field(object):
         return self.type.size
 
 class FD(object):
-    def __init__(self, header, elem):
+    def __init__(self, header, container, elem):
         self.name = elem.attrib["name"]
+
+class List(object):
+    def __init__(self, header, container, elem):
+        self.name = elem.attrib["name"]
+        self.type = header.get_type(elem.attrib["type"])
+        if len(elem):
+            self.nmembers = header.parse_expression(elem[0], container)
+        else:
+            self.nmembers = LengthRef(container) # FIXME
+    def xtruss_fieldparser(self, offset):
+        return "  /* LIST of %s %s @ %s */\n" % (self.nmembers, self.type, offset)
+    def size(self):
+        return self.nmembers * self.type.size
 
 class XIDType(ScalarType):
     def __init__(self, elem):
@@ -293,11 +323,37 @@ def TypeDef(header, elem):
     return t
 
 class Expression(object):
-    pass
+    def __add__(self, other):
+        return Op("+", self, other)
+    def __radd__(self, other):
+        return Op("+", other, self)
+    def __mul__(self, other):
+        return Op("*", self, other)
+
+class Op(Expression):
+    def __init__(self, *args):
+        if len(args) == 3:
+            self.op, self.left, self.right = args
+        else:
+            elem, container = args
+            self.op = elem.attrib["op"]
+            self.left = Header.parse_expression(elem[0], container)
+            self.right = Header.parse_expression(elem[1], container)
+    def __str__(self):
+        return "(%s %s %s)" % (self.left, self.op, self.right)
 
 class FieldRef(Expression):
-    def __init__(self, elem, context):
-        self.target = context.get_field(elem.text)
+    def __new__(cls, elem, container):
+        # There's something magic about the name "length"
+        if elem.text == "length":
+            return LengthRef(container)
+        return super(FieldRef, cls).__new__(cls, elem, container)
+    def __init__(self, elem, container):
+        self.target = container.get_field(elem.text)
+
+class LengthRef(Expression):
+    def __init__(self, container):
+        pass
 
 def main():
     parser = argparse.ArgumentParser(description="xtruss code generator")
