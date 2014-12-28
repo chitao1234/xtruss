@@ -101,7 +101,9 @@ class Header(object):
         return gottypes[0]
 
     def parse_expression(self, elem, context=None):
-        if elem.tag == "value":
+        if elem.tag == "fieldref":
+            return FieldRef(elem, context)
+        elif elem.tag == "value":
             return int(elem.text)
         elif elem.tag == "bit":
             1 << int(elem.text)
@@ -292,6 +294,10 @@ def TypeDef(header, elem):
 
 class Expression(object):
     pass
+
+class FieldRef(Expression):
+    def __init__(self, elem, context):
+        self.target = context.get_field(elem.text)
 
 def main():
     parser = argparse.ArgumentParser(description="xtruss code generator")
