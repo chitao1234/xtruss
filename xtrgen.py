@@ -168,12 +168,18 @@ class Struct(Type):
                 self.contents.append(Field(header, subelem))
             elif subelem.tag == "fd":
                 self.contents.append(FD(header, subelem))
+        self.size = sum([x.size() for x in self.contents])
     def xtruss_structparser(self, offset = 0):
         ret = ""
         for c in self.contents:
             ret += c.xtruss_fieldparser(offset)
             offset += c.size()
         return ret
+    def xtruss_fieldparser(self, field, offset=0):
+        return ("  /* STRUCT %s@%d */\n" % (self.name, offset) +
+                "  xlog_param(xl, %s, SETBEGIN);\n" % (c_str(field.name),)+
+                self.xtruss_structparser(offset) +
+                "  xlog_set_end(xl)\n")
 
 class Union(Struct):
     pass
