@@ -100,7 +100,7 @@ class Header(object):
             raise FormatError, "Type '%s' is ambiguous" % wanttype
         return gottypes[0]
 
-    def parse_expression(self, elem):
+    def parse_expression(self, elem, context=None):
         if elem.tag == "value":
             return int(elem.text)
         elif elem.tag == "bit":
