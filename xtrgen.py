@@ -102,7 +102,7 @@ class Header(object):
 
     def parse_expression(self, elem):
         if elem.tag == "value":
-            return int(elem)
+            return int(elem.text)
         elif elem.tag == "bit":
             1 << int(elem.text)
         else:
@@ -141,9 +141,15 @@ class Type(object):
         self.name = elem.attrib["name"]
 
 class ScalarType(Type):
-    def xtruss_fieldparser(self, name, offset):
-        return "  xlog_param(xl, %s, %s, FETCH%d(data, %s));\n" % (
-            c_str(name), self.xtruss_format, self.size * 8, str(offset))
+    def xtruss_fieldparser(self, field, offset):
+        format = self.xtruss_format
+        if field.enum != None:
+            format = "ENUM"
+        enum = field.enum or field.altenum
+        if enum: format += " | SPECVAL"
+        return "  xlog_param(xl, %s, %s, FETCH%d(data, %s)%s);\n" % (
+            c_str(field.name), format, self.size * 8, str(offset),
+            enum.xtruss_enum() if enum else "")
 
 class PrimitiveType(ScalarType):
     def __init__(self, name, xtruss_format=None, size=0):
@@ -230,15 +236,15 @@ class Field(object):
         self.altmask = None
         self.type = header.get_type(elem.attrib["type"])
         if "enum" in elem.attrib:
-            self.enum = elem.attrib["enum"]
+            self.enum = header.get_type(elem.attrib["enum"])
         if "altenum" in elem.attrib:
-            self.enum = elem.attrib["altenum"]
+            self.altenum = header.get_type(elem.attrib["altenum"])
         if "mask" in elem.attrib:
-            self.enum = elem.attrib["mask"]
+            self.mask = header.get_type(elem.attrib["mask"])
         if "altmask" in elem.attrib:
-            self.enum = elem.attrib["altmask"]
+            self.altmask = header.get_type(elem.attrib["altmask"])
     def xtruss_fieldparser(self, offset):
-        return self.type.xtruss_fieldparser(self.name, offset)
+        return self.type.xtruss_fieldparser(self, offset)
     def size(self):
         return self.type.size
 
@@ -265,11 +271,11 @@ class Enum(Type):
         super(Enum, self).__init__(elem)
         self.values = { }
         for item in elem:
-            if elem.tag == "item":
+            if item.tag == "item":
                 self.values[item.attrib["name"]] = (
                     header.parse_expression(item[0]))
     def xtruss_enum(self):
-        return ", ".join(["%s, %s" % (c_str(n), v)
+        return "".join([", %s, %s" % (c_str(n), v)
                           for n, v in self.values.items()])
 
 # This is called (and named) as though it were a constructor.
