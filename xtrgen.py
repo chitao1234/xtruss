@@ -1,6 +1,7 @@
 #! /usr/bin/python
 
 import argparse
+from copy import copy
 from errno import ENOENT
 from os import path
 import sys
@@ -34,27 +35,43 @@ class Header(object):
             self.c_tag = "EXT_" + self.extension_name.upper()
         self.import_header("xproto")
         self.types = { }
+        retryqueue = { }
+        def load_with_retry(elem):
+            try:
+                t = self.load_elem(elem)
+                if t == None: return
+                self.add_type(t)
+            except TypeNotFoundError as e:
+                missingtype = e.args[0]
+                retryqueue.setdefault(missingtype, []).append(elem)
+                return
+            for elem in retryqueue.get(t.name, []):
+                load_with_retry(elem)
+            try: del retryqueue[t.name]
+            except KeyError: pass
         for elem in root:
-            self.load_elem(elem)
+            load_with_retry(elem)
+        for typename in retryqueue.keys():
+            raise TypeNotFoundError(typename)
 
     def load_elem(self, elem):
             if elem.tag == "import":
                 self.import_header(elem.text)
+                return None
             elif elem.tag == "struct":
-                self.add_type(Struct(self, elem))
+                return Struct(self, elem)
             elif elem.tag == "union":
-                self.add_type(Union(self, elem))
+                return Union(self, elem)
             elif elem.tag == "request":
-                self.add_type(Request(self, elem))
+                return Request(self, elem)
             elif elem.tag == "xidtype":
-                self.add_type(XIDType(elem))
+                return XIDType(elem)
             elif elem.tag == "xidunion":
-                self.add_type(XIDUnion(self, elem))
+                return XIDUnion(self, elem)
             elif elem.tag == "enum":
-                self.add_type(Enum(self, elem))
+                return Enum(self, elem)
             elif elem.tag == "typedef":
-                self.types[elem.attrib["newname"]] = (
-                    self.get_type(elem.attrib["oldname"]))
+                return TypeDef(self, elem)
 
     def import_header(self, other_header):
         if other_header in self.headers: return
@@ -254,6 +271,12 @@ class Enum(Type):
     def xtruss_enum(self):
         return ", ".join(["%s, %s" % (c_str(n), v)
                           for n, v in self.values.items()])
+
+# This is called (and named) as though it were a constructor.
+def TypeDef(header, elem):
+    t = copy(header.get_type(elem.attrib["oldname"]))
+    t.name = elem.attrib["newname"]
+    return t
 
 class Expression(object):
     pass
