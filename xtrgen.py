@@ -12,6 +12,11 @@ def c_str(s):
     # FIXME
     return '"%s"' % s
 
+class XMLObjectifier(object):
+    @classmethod
+    def objectify(cls, elem, *args):
+        return cls.tagmap[elem.tag](elem, *args)
+
 class FormatError(Exception):
     pass
 
@@ -55,23 +60,11 @@ class Header(object):
             raise TypeNotFoundError(typename)
 
     def load_elem(self, elem):
-            if elem.tag == "import":
-                self.import_header(elem.text)
-                return None
-            elif elem.tag == "struct":
-                return Struct(self, elem)
-            elif elem.tag == "union":
-                return Union(self, elem)
-            elif elem.tag == "request":
-                return Request(self, elem)
-            elif elem.tag == "xidtype":
-                return XIDType(elem)
-            elif elem.tag == "xidunion":
-                return XIDUnion(self, elem)
-            elif elem.tag == "enum":
-                return Enum(self, elem)
-            elif elem.tag == "typedef":
-                return TypeDef(self, elem)
+        if elem.tag == "import":
+            self.import_header(elem.text)
+            return None
+        else:
+            return TypeObjectifier.objectify(elem, self)
 
     def import_header(self, other_header):
         if other_header in self.headers: return
@@ -141,7 +134,7 @@ class PrimitiveTypes(Header):
         }
 
 class Type(object):
-    def __init__(self, elem):
+    def __init__(self, elem, header):
         self.setname(elem)
     def setname(self, elem):
         self.name = elem.attrib["name"]
@@ -164,8 +157,8 @@ class PrimitiveType(ScalarType):
         self.size = size
 
 class Struct(Type):
-    def __init__(self, header, elem):
-        super(Struct, self).__init__(elem)
+    def __init__(self, elem, header):
+        super(Struct, self).__init__(elem, header)
         self.contents = [ ]
         self.fieldnames = { }
         for subelem in elem:
@@ -203,9 +196,41 @@ class Struct(Type):
 class Union(Struct):
     pass
 
+class XIDType(ScalarType):
+    def __init__(self, elem, header):
+        super(XIDType, self).__init__(elem, header)
+        self.xtruss_format = self.name
+    size = 4
+
+class XIDUnion(XIDType):
+    def __init__(self, elem, header):
+        super(XIDUnion, self).__init__(elem, header)
+        self.members = [ ]
+        for subelem in elem:
+            if subelem.tag == "type":
+                self.members.append(header.get_type(subelem.text))
+
+class Enum(Type):
+    def __init__(self, elem, header):
+        super(Enum, self).__init__(elem, header)
+        self.values = { }
+        for item in elem:
+            if item.tag == "item":
+                self.values[item.attrib["name"]] = (
+                    header.parse_expression(item[0]))
+    def xtruss_enum(self):
+        return "".join([", %s, %s" % (c_str(n), v)
+                          for n, v in self.values.items()])
+
+# This is called (and named) as though it were a constructor.
+def TypeDef(elem, header):
+    t = copy(header.get_type(elem.attrib["oldname"]))
+    t.name = elem.attrib["newname"]
+    return t
+
 class Request(Struct):
-    def __init__(self, header, elem):
-        super(Request, self).__init__(header, elem)
+    def __init__(self, elem, header):
+        super(Request, self).__init__(elem, header)
         self.opcode = int(elem.attrib["opcode"])
         self.reply = None
         replyelem = elem.find("./reply")
@@ -213,7 +238,7 @@ class Request(Struct):
         self.header = header
         self.reply = None
         if replyelem != None:
-            self.reply = Reply(header, replyelem, self)
+            self.reply = Reply(replyelem, header, self)
     def xtruss_requestparser(self):
         ret = ("case %s | %s:\n" %
                (self.header.c_tag, str(self.opcode)))
@@ -226,8 +251,8 @@ class Request(Struct):
         return ret
 
 class Reply(Struct):
-    def __init__(self, header, elem, request):
-        super(Reply, self).__init__(header, elem)
+    def __init__(self, elem, header, request):
+        super(Reply, self).__init__(elem, header)
         self.request = request
         self.header = header
     def setname(self, elem):
@@ -242,6 +267,33 @@ class Reply(Struct):
         ret += self.xtruss_structparser(ReplyOffset(1))
         ret += "  break;\n"
         return ret
+
+def Event(elem, header):
+    return None
+
+def Error(elem, header):
+    return None
+
+def EventCopy(elem, header):
+    return None
+
+def ErrorCopy(elem, header):
+    return None
+
+class TypeObjectifier(XMLObjectifier):
+    tagmap = {
+        "struct": Struct,
+        "union": Union,
+        "xidtype": XIDType,
+        "xidunion": XIDUnion,
+        "enum": Enum,
+        "typedef": TypeDef,
+        "request": Request,
+        "event": Event,
+        "error": Error,
+        "eventcopy": EventCopy,
+        "errorcopy": ErrorCopy,
+    }
 
 class Pad(object):
     def __init__(self, elem):
@@ -289,38 +341,6 @@ class List(object):
         return "  /* LIST of %s %s @ %s */\n" % (self.nmembers, self.type, offset)
     def size(self):
         return self.nmembers * self.type.size
-
-class XIDType(ScalarType):
-    def __init__(self, elem):
-        super(XIDType, self).__init__(elem)
-        self.xtruss_format = self.name
-    size = 4
-
-class XIDUnion(XIDType):
-    def __init__(self, header, elem):
-        super(XIDUnion, self).__init__(elem)
-        self.members = [ ]
-        for subelem in elem:
-            if subelem.tag == "type":
-                self.members.append(header.get_type(subelem.text))
-
-class Enum(Type):
-    def __init__(self, header, elem):
-        super(Enum, self).__init__(elem)
-        self.values = { }
-        for item in elem:
-            if item.tag == "item":
-                self.values[item.attrib["name"]] = (
-                    header.parse_expression(item[0]))
-    def xtruss_enum(self):
-        return "".join([", %s, %s" % (c_str(n), v)
-                          for n, v in self.values.items()])
-
-# This is called (and named) as though it were a constructor.
-def TypeDef(header, elem):
-    t = copy(header.get_type(elem.attrib["oldname"]))
-    t.name = elem.attrib["newname"]
-    return t
 
 class Expression(object):
     def __add__(self, other):
