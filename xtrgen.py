@@ -309,6 +309,13 @@ class Event(Struct):
         ret += "  break;\n"
         return ret
 
+def EventCopy(elem, header):
+    e = copy(header.get_type(elem.attrib["ref"]))
+    e.name = elem.attrib["name"]
+    e.number = elem.attrib["number"]
+    e.displayname = header.extension_name + e.name
+    return e
+
 class Error(Struct):
     base = 4
     def __init__(self, elem, header):
@@ -331,11 +338,7 @@ class Error(Struct):
         ret += "  break;\n"
         return ret
 
-def EventCopy(elem, header):
-    return None
-
-def ErrorCopy(elem, header):
-    return None
+ErrorCopy = EventCopy
 
 class TypeObjectifier(XMLObjectifier):
     tagmap = {
