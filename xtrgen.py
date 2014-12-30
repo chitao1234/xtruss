@@ -341,7 +341,15 @@ class List(object):
         else:
             self.nmembers = LengthRef(container) # FIXME
     def xtruss_fieldparser(self, offset, structbase):
-        ret =  "  /* LIST of %s %s @ %s */\n" % (xtruss_expression(self.nmembers, structbase), self.type, xtruss_expression(offset, structbase))
+        if str(self.type) == "char":
+            return ("  xlog_param(xl, %s, STRING, %s, STRING(data, %s, %s));\n"
+                    % (c_str(self.name),
+                       xtruss_expression(self.nmembers,structbase),
+                       xtruss_expression(offset, structbase),
+                       xtruss_expression(self.nmembers,structbase)))
+        ret =  "  /* LIST of %s %s @ %s */\n" % (
+            xtruss_expression(self.nmembers, structbase), self.type,
+            xtruss_expression(offset, structbase))
         ret += "  {\n"
         ret += "      int pos = %s;\n" % xtruss_expression(offset, structbase)
         ret += "      int i = 0;\n"
