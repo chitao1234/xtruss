@@ -51,9 +51,9 @@ class Header(object):
                 missingtype = e.args[0]
                 retryqueue.setdefault(missingtype, []).append(elem)
                 return
-            for elem in retryqueue.get(t.name, []):
+            for elem in retryqueue.get((t.namespace, t.name), []):
                 load_with_retry(elem)
-            try: del retryqueue[t.name]
+            try: del retryqueue[(t.namespace, t.name)]
             except KeyError: pass
         for elem in root:
             load_with_retry(elem)
@@ -79,19 +79,21 @@ class Header(object):
         raise HeaderNotFoundError, ("Header '%s' not found on include path" %
                                     other_header)
     def add_type(self, newtype):
-        self.types[newtype.name] = newtype
-    def get_type(self, wanttype):
+        self.types[(newtype.namespace, newtype.name)] = newtype
+    def get_type(self, namespace, wanttype):
         if ":" in wanttype:
             headername, typename = wanttype.split(":")
-            return self.headers[headername].types[typename]
+            return self.headers[headername].types[(namespace, typename)]
         gottypes = [ ]
+        key = (namespace, wanttype)
         for header in self.headers.values():
-            if wanttype in header.types:
-                gottypes.append(header.types[wanttype])
+            #print sorted(header.types.keys())
+            if key in header.types:
+                gottypes.append(header.types[key])
         if len(gottypes) == 0:
-            raise TypeNotFoundError, wanttype
+            raise TypeNotFoundError, (key,)
         if len(gottypes) > 1:
-            raise FormatError, "Type '%s' is ambiguous" % wanttype
+            raise FormatError, "Type '%s' is ambiguous" % (key,)
         return gottypes[0]
 
     @classmethod
@@ -128,20 +130,22 @@ class PrimitiveTypes(Header):
     def __init__(self):
         self.header_name = "__primitive_types__"
         self.headers = { self.header_name: self }
-        self.types = {
-            "BOOL": PrimitiveType("BOOL", xtruss_format="BOOLEAN", size=1),
-            "BYTE": PrimitiveType("BYTE", xtruss_format="HEX8", size=1),
-            "CARD8": PrimitiveType("CARD8", xtruss_format="DECU", size=1),
-            "CARD16": PrimitiveType("CARD16", xtruss_format="DECU", size=2),
-            "CARD32": PrimitiveType("CARD32", xtruss_format="DECU", size=4),
-            "INT8": PrimitiveType("INT8", xtruss_format="DEC8", size=1),
-            "INT16": PrimitiveType("INT16", xtruss_format="DEC16", size=2),
-            "INT32": PrimitiveType("INT32", xtruss_format="DEC32", size=4),
-            "char": PrimitiveType("char", xtruss_format="HEX8", size=1),
-            "void": PrimitiveType("void", xtruss_format="HEX8", size=1),
-            "float": PrimitiveType("float", xtruss_format="FLOAT32", size=4),
-            "double": PrimitiveType("double", xtruss_format="FLOAT64", size=8),
-        }
+        self.types = { }
+        for t in [
+            PrimitiveType("BOOL", xtruss_format="BOOLEAN", size=1),
+            PrimitiveType("BYTE", xtruss_format="HEX8", size=1),
+            PrimitiveType("CARD8", xtruss_format="DECU", size=1),
+            PrimitiveType("CARD16", xtruss_format="DECU", size=2),
+            PrimitiveType("CARD32", xtruss_format="DECU", size=4),
+            PrimitiveType("INT8", xtruss_format="DEC8", size=1),
+            PrimitiveType("INT16", xtruss_format="DEC16", size=2),
+            PrimitiveType("INT32", xtruss_format="DEC32", size=4),
+            PrimitiveType("char", xtruss_format="HEX8", size=1),
+            PrimitiveType("void", xtruss_format="HEX8", size=1),
+            PrimitiveType("float", xtruss_format="FLOAT32", size=4),
+            PrimitiveType("double", xtruss_format="FLOAT64", size=8),
+        ]:
+            self.add_type(t)
 
 class Type(object):
     def __init__(self, elem, header):
@@ -150,6 +154,7 @@ class Type(object):
         self.name = elem.attrib["name"]
     def __str__(self):
         return self.name
+    namespace = 'type'
 
 class ScalarType(Type):
     def xtruss_fieldparser(self, name, offset, structbase,
@@ -220,9 +225,10 @@ class XIDUnion(XIDType):
         self.members = [ ]
         for subelem in elem:
             if subelem.tag == "type":
-                self.members.append(header.get_type(subelem.text))
+                self.members.append(header.get_type('type', subelem.text))
 
 class Enum(Type):
+    namespace = 'enum'
     def __init__(self, elem, header):
         super(Enum, self).__init__(elem, header)
         self.values = { }
@@ -236,11 +242,12 @@ class Enum(Type):
 
 # This is called (and named) as though it were a constructor.
 def TypeDef(elem, header):
-    t = copy(header.get_type(elem.attrib["oldname"]))
+    t = copy(header.get_type('type', elem.attrib["oldname"]))
     t.name = elem.attrib["newname"]
     return t
 
 class Request(Struct):
+    namespace = 'request'
     base = 4
     def __init__(self, elem, header):
         super(Request, self).__init__(elem, header)
@@ -285,6 +292,7 @@ class Reply(Struct):
         return ret
 
 class Event(Struct):
+    namespace = 'event'
     def __init__(self, elem, header):
         super(Event, self).__init__(elem, header)
         self.number = int(elem.attrib["number"])
@@ -309,14 +317,15 @@ class Event(Struct):
         ret += "  break;\n"
         return ret
 
-def EventCopy(elem, header):
-    e = copy(header.get_type(elem.attrib["ref"]))
+def EventCopy(elem, header, namespace='event'):
+    e = copy(header.get_type(namespace, elem.attrib["ref"]))
     e.name = elem.attrib["name"]
     e.number = elem.attrib["number"]
     e.displayname = header.extension_name + e.name
     return e
 
 class Error(Struct):
+    namespace = 'error'
     base = 4
     def __init__(self, elem, header):
         super(Error, self).__init__(elem, header)
@@ -338,7 +347,8 @@ class Error(Struct):
         ret += "  break;\n"
         return ret
 
-ErrorCopy = EventCopy
+def ErrorCopy(elem, header):
+    return EventCopy(elem, header, namespace='error')
 
 class TypeObjectifier(XMLObjectifier):
     tagmap = {
@@ -372,15 +382,15 @@ class Field(object):
         self.altenum = None
         self.mask = None
         self.altmask = None
-        self.type = header.get_type(elem.attrib["type"])
+        self.type = header.get_type('type', elem.attrib["type"])
         if "enum" in elem.attrib:
-            self.enum = header.get_type(elem.attrib["enum"])
+            self.enum = header.get_type('enum', elem.attrib["enum"])
         if "altenum" in elem.attrib:
-            self.altenum = header.get_type(elem.attrib["altenum"])
+            self.altenum = header.get_type('enum', elem.attrib["altenum"])
         if "mask" in elem.attrib:
-            self.mask = header.get_type(elem.attrib["mask"])
+            self.mask = header.get_type('enum', elem.attrib["mask"])
         if "altmask" in elem.attrib:
-            self.altmask = header.get_type(elem.attrib["altmask"])
+            self.altmask = header.get_type('enum', elem.attrib["altmask"])
     def xtruss_fieldparser(self, offset, structbase):
         return self.type.xtruss_fieldparser(c_str(self.name), offset,
                                             structbase,
@@ -398,7 +408,7 @@ class FD(object):
 class List(object):
     def __init__(self, elem, header, container):
         self.name = elem.attrib["name"]
-        self.type = header.get_type(elem.attrib["type"])
+        self.type = header.get_type('type', elem.attrib["type"])
         if len(elem):
             self.nmembers = header.parse_expression(elem[0], container)
         else:
