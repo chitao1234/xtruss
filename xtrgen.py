@@ -397,12 +397,21 @@ class LengthRef(Expression):
     def xtruss_expression(self, structbase):
         return "/* XXX LengthRef */"
 
+class UnOp(Expression):
+    def __init__(self, elem, container):
+        self.op = elem.attrib["op"]
+        self.operand = Header.parse_expression(elem[0], container)
+    def xtruss_expression(self, structbase):
+        return "(%s %s)" % (self.op,
+                            xtruss_expression(self.operand, structbase))
+
 class ExpressionObjectifier(XMLObjectifier):
     tagmap = {
         "op": Op,
         "fieldref": FieldRef,
         "value": lambda elem, container: int(elem.text),
         "bit": lambda elem, container: 1 << int(elem.text),
+        "unop": UnOp,
     }
 
 def xtruss_expression(e, structbase):
