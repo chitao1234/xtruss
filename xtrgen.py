@@ -106,6 +106,10 @@ class Header(object):
                     if isinstance(r, Request) and r.reply]
         requests.sort(key=lambda x: x.opcode)
         return "\n".join([r.reply.xtruss_replyparser() for r in requests])
+    def xtruss_eventtranslator(self):
+        events = [e for e in self.types.values() if isinstance(e, Event)]
+        events.sort(key=lambda x: x.number)
+        return "\n".join([e.xtruss_eventtranslator() for e in events])
     def xtruss_eventparser(self):
         events = [e for e in self.types.values() if isinstance(e, Event)]
         events.sort(key=lambda x: x.number)
@@ -279,6 +283,11 @@ class Event(Struct):
             def __add__(self, other):
                 return 4 - 1 + other
         self.base = CVariable("pos") + EventOffset(1)
+    def xtruss_eventtranslator(self):
+        ret = ("case %s | %s:\n" %
+               (self.header.c_tag, str(self.number)))
+        ret += "  return %s;\n" % c_str(self.displayname)
+        return ret
     def xtruss_eventparser(self):
         ret = ("case %s | %s:\n" %
                (self.header.c_tag, str(self.number)))
@@ -511,7 +520,9 @@ def main():
     print Header(cfg.source).xtruss_requestparser()
     print "/* REPLIES */"
     print Header(cfg.source).xtruss_replyparser()
-    print "/* EVENTS */"
+    print "/* EVENTS (xlog_translate_event) */"
+    print Header(cfg.source).xtruss_eventtranslator()
+    print "/* EVENTS (xlog_event) */"
     print Header(cfg.source).xtruss_eventparser()
 
 try:
