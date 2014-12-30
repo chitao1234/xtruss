@@ -129,6 +129,8 @@ class Type(object):
         self.setname(elem)
     def setname(self, elem):
         self.name = elem.attrib["name"]
+    def __str__(self):
+        return self.name
 
 class ScalarType(Type):
     def xtruss_fieldparser(self, field, offset, structbase):
@@ -251,6 +253,8 @@ class Reply(Struct):
         super(Reply, self).__init__(elem, header)
         self.request = request
         self.header = header
+    def __str__(self):
+        return "%s/reply" % (self.request,)
     def setname(self, elem):
         pass
     def xtruss_replyparser(self):
