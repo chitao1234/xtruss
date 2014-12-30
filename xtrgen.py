@@ -543,18 +543,20 @@ def main():
     cfg = parser.parse_args()
     cfg.include_dir = [path.dirname(cfg.source)] + cfg.include_dir
 
+    hdr = Header(cfg.source)
+
     print "/* REQUESTS */"
-    print Header(cfg.source).xtruss_requestparser()
+    print hdr.xtruss_requestparser()
     print "/* REPLIES */"
-    print Header(cfg.source).xtruss_replyparser()
+    print hdr.xtruss_replyparser()
     print "/* EVENTS (xlog_translate_event) */"
-    print Header(cfg.source).xtruss_eventtranslator()
+    print hdr.xtruss_eventtranslator()
     print "/* EVENTS (xlog_event) */"
-    print Header(cfg.source).xtruss_eventparser()
+    print hdr.xtruss_eventparser()
     print "/* ERRORS (xlog_translate_error) */"
-    print Header(cfg.source).xtruss_errortranslator()
+    print hdr.xtruss_errortranslator()
     print "/* ERRORS (xlog_do_error) */"
-    print Header(cfg.source).xtruss_errorparser()
+    print hdr.xtruss_errorparser()
 
 try:
     main()
