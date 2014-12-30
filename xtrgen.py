@@ -133,15 +133,15 @@ class Type(object):
         return self.name
 
 class ScalarType(Type):
-    def xtruss_fieldparser(self, field, offset, structbase):
+    def xtruss_fieldparser(self, name, offset, structbase,
+                           enum=None, altenum=None):
         format = self.xtruss_format
-        if field.enum != None:
+        if enum != None:
             format = "ENUM"
-        enum = field.enum or field.altenum
+        enum = enum or altenum
         if enum: format += " | SPECVAL"
         return "  xlog_param(xl, %s, %s, %s%s);\n" % (
-            c_str(field.name), format, 
-            self.xtruss_fetcher(offset, structbase),
+            name, format, self.xtruss_fetcher(offset, structbase),
             enum.xtruss_enum() if enum else "")
     def xtruss_fetcher(self, offset, structbase):
         return "FETCH%d(data, %s)" % (
@@ -175,9 +175,9 @@ class Struct(Type):
             ret += c.xtruss_fieldparser(offset, structbase)
             offset += c.size()
         return ret
-    def xtruss_fieldparser(self, field, offset, structbase):
-        return ("  /* STRUCT %s@%d */\n" % (self.name, offset) +
-                "  xlog_param(xl, %s, SETBEGIN);\n" % (c_str(field.name),)+
+    def xtruss_fieldparser(self, name, offset, structbase,
+                           enum=None, altenum=None):
+        return ("  xlog_param(xl, %s, SETBEGIN);\n" % (name,) +
                 self.xtruss_structparser(offset) +
                 "  xlog_set_end(xl)\n")
     def offsetof(self, field):
@@ -296,7 +296,7 @@ class Pad(object):
     def __init__(self, elem, header, container):
         self.align = int(elem.attrib.get("align", 1))
         self.bytes = int(elem.attrib.get("bytes", 0))
-    def xtruss_fieldparser(self, offset, structbase):
+    def xtruss_fieldparser(self, offset, structbase, enum=None, altenum=None):
         return ""
     def size(self):
         return self.bytes
@@ -319,7 +319,9 @@ class Field(object):
         if "altmask" in elem.attrib:
             self.altmask = header.get_type(elem.attrib["altmask"])
     def xtruss_fieldparser(self, offset, structbase):
-        return self.type.xtruss_fieldparser(self, offset, structbase)
+        return self.type.xtruss_fieldparser(c_str(self.name), offset,
+                                            structbase,
+                                            self.enum, self.altenum)
     def xtruss_fetcher(self, structbase):
         return self.type.xtruss_fetcher(self.container.offsetof(self),
                                         structbase)
@@ -339,7 +341,23 @@ class List(object):
         else:
             self.nmembers = LengthRef(container) # FIXME
     def xtruss_fieldparser(self, offset, structbase):
-        return "  /* LIST of %s %s @ %s */\n" % (xtruss_expression(self.nmembers, structbase), self.type, xtruss_expression(offset, structbase))
+        ret =  "  /* LIST of %s %s @ %s */\n" % (xtruss_expression(self.nmembers, structbase), self.type, xtruss_expression(offset, structbase))
+        ret += "  {\n"
+        ret += "      int pos = %s;\n" % xtruss_expression(offset, structbase)
+        ret += "      int i = 0;\n"
+        ret += "      int n = %s;\n" % (
+            xtruss_expression(self.nmembers, structbase),)
+        ret += "      char buf[64];\n"
+        ret += "      for (i = 0; i < n; i++) {\n"
+        ret += "          sprintf(buf, \"%%s[%%d]\", %s, i);\n" % (
+            c_str(self.name),)
+        ret += "        " + self.type.xtruss_fieldparser("buf", CVariable("pos"), structbase)
+        ret += "          pos += %s;\n" % xtruss_expression(self.type.size, structbase)
+        ret += "          if (i+1 < n && xlog_check_list_length(xl))\n"
+        ret += "              break;\n"
+        ret += "      }\n"
+        ret += "  }\n"
+        return ret
     def size(self):
         return self.nmembers * self.type.size
 
@@ -408,6 +426,12 @@ class UnOp(Expression):
     def xtruss_expression(self, structbase):
         return "(%s %s)" % (self.op,
                             xtruss_expression(self.operand, structbase))
+
+class CVariable(Expression):
+    def __init__(self, var):
+        self.var =  var
+    def xtruss_expression(self, structbase):
+        return self.var
 
 class ExpressionObjectifier(XMLObjectifier):
     tagmap = {
