@@ -131,14 +131,15 @@ class Type(object):
         self.name = elem.attrib["name"]
 
 class ScalarType(Type):
-    def xtruss_fieldparser(self, field, offset):
+    def xtruss_fieldparser(self, field, offset, structbase):
         format = self.xtruss_format
         if field.enum != None:
             format = "ENUM"
         enum = field.enum or field.altenum
         if enum: format += " | SPECVAL"
         return "  xlog_param(xl, %s, %s, FETCH%d(data, %s)%s);\n" % (
-            c_str(field.name), format, self.size * 8, str(offset),
+            c_str(field.name), format, self.size * 8,
+            xtruss_expression(offset, structbase),
             enum.xtruss_enum() if enum else "")
 
 class PrimitiveType(ScalarType):
@@ -162,11 +163,12 @@ class Struct(Type):
         self.size = sum([x.size() for x in self.contents])
     def xtruss_structparser(self, offset = 0):
         ret = ""
+        structbase = offset
         for c in self.contents:
-            ret += c.xtruss_fieldparser(offset)
+            ret += c.xtruss_fieldparser(offset, structbase)
             offset += c.size()
         return ret
-    def xtruss_fieldparser(self, field, offset=0):
+    def xtruss_fieldparser(self, field, offset, structbase):
         return ("  /* STRUCT %s@%d */\n" % (self.name, offset) +
                 "  xlog_param(xl, %s, SETBEGIN);\n" % (c_str(field.name),)+
                 self.xtruss_structparser(offset) +
@@ -283,7 +285,7 @@ class Pad(object):
     def __init__(self, elem, header, container):
         self.align = int(elem.attrib.get("align", 1))
         self.bytes = int(elem.attrib.get("bytes", 0))
-    def xtruss_fieldparser(self, offset):
+    def xtruss_fieldparser(self, offset, structbase):
         return ""
     def size(self):
         return self.bytes
@@ -304,8 +306,8 @@ class Field(object):
             self.mask = header.get_type(elem.attrib["mask"])
         if "altmask" in elem.attrib:
             self.altmask = header.get_type(elem.attrib["altmask"])
-    def xtruss_fieldparser(self, offset):
-        return self.type.xtruss_fieldparser(self, offset)
+    def xtruss_fieldparser(self, offset, structbase):
+        return self.type.xtruss_fieldparser(self, offset, structbase)
     def size(self):
         return self.type.size
 
@@ -321,7 +323,7 @@ class List(object):
             self.nmembers = header.parse_expression(elem[0], container)
         else:
             self.nmembers = LengthRef(container) # FIXME
-    def xtruss_fieldparser(self, offset):
+    def xtruss_fieldparser(self, offset, structbase):
         return "  /* LIST of %s %s @ %s */\n" % (self.nmembers, self.type, offset)
     def size(self):
         return self.nmembers * self.type.size
@@ -362,8 +364,10 @@ class Op(Expression):
             self.op = elem.attrib["op"]
             self.left = Header.parse_expression(elem[0], container)
             self.right = Header.parse_expression(elem[1], container)
-    def __str__(self):
-        return "(%s %s %s)" % (self.left, self.op, self.right)
+    def xtruss_expression(self, structbase):
+        return "(%s %s %s)" % (xtruss_expression(self.left, structbase),
+                               self.op,
+                               xtruss_expression(self.right, structbase))
 
 class FieldRef(Expression):
     def __new__(cls, elem, container):
@@ -385,6 +389,12 @@ class ExpressionObjectifier(XMLObjectifier):
         "value": lambda elem, container: int(elem.text),
         "bit": lambda elem, container: 1 << int(elem.text),
     }
+
+def xtruss_expression(e, structbase):
+    if hasattr(e, 'xtruss_expression'):
+        return e.xtruss_expression(structbase)
+    assert isinstance(e, int)
+    return str(e)
 
 def main():
     parser = argparse.ArgumentParser(description="xtruss code generator")
