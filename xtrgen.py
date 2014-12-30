@@ -137,10 +137,13 @@ class ScalarType(Type):
             format = "ENUM"
         enum = field.enum or field.altenum
         if enum: format += " | SPECVAL"
-        return "  xlog_param(xl, %s, %s, FETCH%d(data, %s)%s);\n" % (
-            c_str(field.name), format, self.size * 8,
-            xtruss_expression(offset, structbase),
+        return "  xlog_param(xl, %s, %s, %s%s);\n" % (
+            c_str(field.name), format, 
+            self.xtruss_fetcher(offset, structbase),
             enum.xtruss_enum() if enum else "")
+    def xtruss_fetcher(self, offset, structbase):
+        return "FETCH%d(data, %s)" % (
+            self.size * 8, xtruss_expression(offset, structbase))
 
 class PrimitiveType(ScalarType):
     def __init__(self, name, xtruss_format=None, size=0):
@@ -149,6 +152,7 @@ class PrimitiveType(ScalarType):
         self.size = size
 
 class Struct(Type):
+    base = 0
     def __init__(self, elem, header):
         super(Struct, self).__init__(elem, header)
         self.contents = [ ]
@@ -160,8 +164,9 @@ class Struct(Type):
             self.contents.append(member)
             if hasattr(member, 'name'):
                 self.fieldnames[member.name] = member
-        self.size = sum([x.size() for x in self.contents])
-    def xtruss_structparser(self, offset = 0):
+        self.size = self.base + sum([x.size() for x in self.contents])
+    def xtruss_structparser(self, offset = None):
+        if offset == None: offset = self.base
         ret = ""
         structbase = offset
         for c in self.contents:
@@ -174,8 +179,8 @@ class Struct(Type):
                 self.xtruss_structparser(offset) +
                 "  xlog_set_end(xl)\n")
     def offsetof(self, field):
-        return sum([x.size() 
-                    for x in self.contents[:self.contents.index(field)]])
+        return self.base + sum([x.size() 
+                        for x in self.contents[:self.contents.index(field)]])
     def get_field(self, fieldname):
         return self.fieldnames[fieldname]
 
@@ -215,6 +220,7 @@ def TypeDef(elem, header):
     return t
 
 class Request(Struct):
+    base = 4
     def __init__(self, elem, header):
         super(Request, self).__init__(elem, header)
         self.opcode = int(elem.attrib["opcode"])
@@ -230,13 +236,17 @@ class Request(Struct):
                (self.header.c_tag, str(self.opcode)))
         ret += ("  xlog_request_name(xl, req, %s, TRUE)\n" %
                 c_str(self.displayname))
-        ret += self.xtruss_structparser(offset=4)
+        ret += self.xtruss_structparser()
         if self.reply:
             ret += "  req->replies = 1;\n"
         ret += "  break;\n"
         return ret
 
 class Reply(Struct):
+    class ReplyOffset(int):
+        def __add__(self, other):
+            return 8 - 1 + other
+    base = ReplyOffset(1)
     def __init__(self, elem, header, request):
         super(Reply, self).__init__(elem, header)
         self.request = request
@@ -247,10 +257,7 @@ class Reply(Struct):
         ret = ("case %s | %s:\n" %
                (self.header.c_tag, str(self.request.opcode)))
         ret += ("  /* %s */\n" % self.request.displayname)
-        class ReplyOffset(int):
-            def __add__(self, other):
-                return 8 - 1 + other
-        ret += self.xtruss_structparser(ReplyOffset(1))
+        ret += self.xtruss_structparser()
         ret += "  break;\n"
         return ret
 
@@ -293,6 +300,7 @@ class Pad(object):
 class Field(object):
     def __init__(self, elem, header, container):
         self.name = elem.attrib["name"]
+        self.container = container
         self.enum = None
         self.altenum = None
         self.mask = None
@@ -308,6 +316,9 @@ class Field(object):
             self.altmask = header.get_type(elem.attrib["altmask"])
     def xtruss_fieldparser(self, offset, structbase):
         return self.type.xtruss_fieldparser(self, offset, structbase)
+    def xtruss_fetcher(self, structbase):
+        return self.type.xtruss_fetcher(self.container.offsetof(self),
+                                        structbase)
     def size(self):
         return self.type.size
 
@@ -324,7 +335,7 @@ class List(object):
         else:
             self.nmembers = LengthRef(container) # FIXME
     def xtruss_fieldparser(self, offset, structbase):
-        return "  /* LIST of %s %s @ %s */\n" % (self.nmembers, self.type, offset)
+        return "  /* LIST of %s %s @ %s */\n" % (xtruss_expression(self.nmembers, structbase), self.type, xtruss_expression(offset, structbase))
     def size(self):
         return self.nmembers * self.type.size
 
@@ -377,10 +388,14 @@ class FieldRef(Expression):
         return super(FieldRef, cls).__new__(cls, elem, container)
     def __init__(self, elem, container):
         self.target = container.get_field(elem.text)
+    def xtruss_expression(self, structbase):
+        return self.target.xtruss_fetcher(structbase)
 
 class LengthRef(Expression):
     def __init__(self, container):
         pass
+    def xtruss_expression(self, structbase):
+        return "/* XXX LengthRef */"
 
 class ExpressionObjectifier(XMLObjectifier):
     tagmap = {
@@ -393,8 +408,10 @@ class ExpressionObjectifier(XMLObjectifier):
 def xtruss_expression(e, structbase):
     if hasattr(e, 'xtruss_expression'):
         return e.xtruss_expression(structbase)
-    assert isinstance(e, int)
-    return str(e)
+    if isinstance(e, int):
+        return str(e)
+    return e.xtruss_expression(structbase)
+
 
 def main():
     parser = argparse.ArgumentParser(description="xtruss code generator")
