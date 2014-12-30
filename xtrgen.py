@@ -114,6 +114,14 @@ class Header(object):
         events = [e for e in self.types.values() if isinstance(e, Event)]
         events.sort(key=lambda x: x.number)
         return "\n".join([e.xtruss_eventparser() for e in events])
+    def xtruss_errortranslator(self):
+        errors = [e for e in self.types.values() if isinstance(e, Error)]
+        errors.sort(key=lambda x: x.number)
+        return "\n".join([e.xtruss_errortranslator() for e in errors])
+    def xtruss_errorparser(self):
+        errors = [e for e in self.types.values() if isinstance(e, Error)]
+        errors.sort(key=lambda x: x.number)
+        return "\n".join([e.xtruss_errorparser() for e in errors])
 
 class PrimitiveTypes(Header):
     def __init__(self):
@@ -298,8 +306,27 @@ class Event(Struct):
         ret += "  break;\n"
         return ret
 
-def Error(elem, header):
-    return None
+class Error(Struct):
+    base = 4
+    def __init__(self, elem, header):
+        super(Error, self).__init__(elem, header)
+        self.number = int(elem.attrib["number"])
+        self.displayname = header.extension_name + self.name
+        self.header = header
+    def xtruss_errortranslator(self):
+        ret = ("case %s | %s:\n" %
+               (self.header.c_tag, str(self.number)))
+        ret += "  return %s;\n" % c_str(self.displayname)
+        return ret
+    def xtruss_errorparser(self):
+        ret = ("case %s | %s:\n" %
+               (self.header.c_tag, str(self.number)))
+        ret += ("  /* %s */\n" % self.displayname)
+        ret += "  xlog_printf(xl, \"(\");\n"
+        ret += self.xtruss_structparser()
+        ret += "  xlog_printf(xl, \")\");\n"
+        ret += "  break;\n"
+        return ret
 
 def EventCopy(elem, header):
     return None
@@ -524,6 +551,10 @@ def main():
     print Header(cfg.source).xtruss_eventtranslator()
     print "/* EVENTS (xlog_event) */"
     print Header(cfg.source).xtruss_eventparser()
+    print "/* ERRORS (xlog_translate_error) */"
+    print Header(cfg.source).xtruss_errortranslator()
+    print "/* ERRORS (xlog_do_error) */"
+    print Header(cfg.source).xtruss_errorparser()
 
 try:
     main()
