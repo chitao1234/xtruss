@@ -27,7 +27,8 @@ class HeaderNotFoundError(Exception):
     pass
 
 class Header(object):
-    def __init__(self, file):
+    def __init__(self, file, include_dir):
+        self.include_dir = include_dir
         root = ET.parse(file).getroot()
         if root.tag != "xcb":
             raise FormatError, "Not an xcb/proto file"
@@ -68,10 +69,10 @@ class Header(object):
 
     def import_header(self, other_header):
         if other_header in self.headers: return
-        for dir in cfg.include_dir:
+        for dir in self.include_dir:
             try:
                 fn = path.join(dir, other_header + ".xml")
-                self.headers[other_header] = Header(fn)
+                self.headers[other_header] = Header(fn, self.include_dir)
                 return
             except IOError as e:
                 if e.errno != ENOENT: raise
@@ -536,27 +537,26 @@ def xtruss_expression(e, structbase):
 
 def main():
     parser = argparse.ArgumentParser(description="xtruss code generator")
-    parser.add_argument("source")
+    parser.add_argument("source", nargs="+")
     parser.add_argument("-I", dest="include_dir", action='append', default=[])
 
     global cfg
     cfg = parser.parse_args()
-    cfg.include_dir = [path.dirname(cfg.source)] + cfg.include_dir
 
-    hdr = Header(cfg.source)
+    hdrs = [Header(s, [path.dirname(s)] + cfg.include_dir) for s in cfg.source]
 
     print "/* REQUESTS */"
-    print hdr.xtruss_requestparser()
+    print "".join([hdr.xtruss_requestparser() for hdr in hdrs])
     print "/* REPLIES */"
-    print hdr.xtruss_replyparser()
+    print "".join([hdr.xtruss_replyparser() for hdr in hdrs])
     print "/* EVENTS (xlog_translate_event) */"
-    print hdr.xtruss_eventtranslator()
+    print "".join([hdr.xtruss_eventtranslator() for hdr in hdrs])
     print "/* EVENTS (xlog_event) */"
-    print hdr.xtruss_eventparser()
+    print "".join([hdr.xtruss_eventparser() for hdr in hdrs])
     print "/* ERRORS (xlog_translate_error) */"
-    print hdr.xtruss_errortranslator()
+    print "".join([hdr.xtruss_errortranslator() for hdr in hdrs])
     print "/* ERRORS (xlog_do_error) */"
-    print hdr.xtruss_errorparser()
+    print "".join([hdr.xtruss_errorparser() for hdr in hdrs])
 
 try:
     main()
