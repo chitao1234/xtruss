@@ -546,17 +546,17 @@ def main():
     hdrs = [Header(s, [path.dirname(s)] + cfg.include_dir) for s in cfg.source]
 
     print "/* REQUESTS */"
-    print "".join([hdr.xtruss_requestparser() for hdr in hdrs])
+    print "\n".join([hdr.xtruss_requestparser() for hdr in hdrs])
     print "/* REPLIES */"
-    print "".join([hdr.xtruss_replyparser() for hdr in hdrs])
+    print "\n".join([hdr.xtruss_replyparser() for hdr in hdrs])
     print "/* EVENTS (xlog_translate_event) */"
-    print "".join([hdr.xtruss_eventtranslator() for hdr in hdrs])
+    print "\n".join([hdr.xtruss_eventtranslator() for hdr in hdrs])
     print "/* EVENTS (xlog_event) */"
-    print "".join([hdr.xtruss_eventparser() for hdr in hdrs])
+    print "\n".join([hdr.xtruss_eventparser() for hdr in hdrs])
     print "/* ERRORS (xlog_translate_error) */"
-    print "".join([hdr.xtruss_errortranslator() for hdr in hdrs])
+    print "\n".join([hdr.xtruss_errortranslator() for hdr in hdrs])
     print "/* ERRORS (xlog_do_error) */"
-    print "".join([hdr.xtruss_errorparser() for hdr in hdrs])
+    print "\n".join([hdr.xtruss_errorparser() for hdr in hdrs])
 
 try:
     main()
