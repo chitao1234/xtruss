@@ -162,15 +162,8 @@ class Struct(Type):
         self.contents = [ ]
         self.fieldnames = { }
         for subelem in elem:
-            if subelem.tag == "pad":
-                member = Pad(subelem)
-            elif subelem.tag == "field":
-                member = Field(header, self, subelem)
-            elif subelem.tag == "fd":
-                member = FD(header, self, subelem)
-            elif subelem.tag == "list":
-                member = List(header, self, subelem)
-            else:
+            member = StructObjectifier.objectify(subelem, header, self)
+            if member == None:
                 continue
             self.contents.append(member)
             if hasattr(member, 'name'):
@@ -296,7 +289,7 @@ class TypeObjectifier(XMLObjectifier):
     }
 
 class Pad(object):
-    def __init__(self, elem):
+    def __init__(self, elem, header, container):
         self.align = int(elem.attrib.get("align", 1))
         self.bytes = int(elem.attrib.get("bytes", 0))
     def xtruss_fieldparser(self, offset):
@@ -305,7 +298,7 @@ class Pad(object):
         return self.bytes
 
 class Field(object):
-    def __init__(self, header, container, elem):
+    def __init__(self, elem, header, container):
         self.name = elem.attrib["name"]
         self.enum = None
         self.altenum = None
@@ -326,11 +319,11 @@ class Field(object):
         return self.type.size
 
 class FD(object):
-    def __init__(self, header, container, elem):
+    def __init__(self, elem, header, container):
         self.name = elem.attrib["name"]
 
 class List(object):
-    def __init__(self, header, container, elem):
+    def __init__(self, elem, header, container):
         self.name = elem.attrib["name"]
         self.type = header.get_type(elem.attrib["type"])
         if len(elem):
@@ -341,6 +334,25 @@ class List(object):
         return "  /* LIST of %s %s @ %s */\n" % (self.nmembers, self.type, offset)
     def size(self):
         return self.nmembers * self.type.size
+
+class ValueParam(object):
+    def __init__(self, elem, header, container):
+        pass
+    def size(self):
+        # FIXME
+        return 0
+
+class StructObjectifier(XMLObjectifier):
+    tagmap = {
+        "pad": Pad,
+        "field": Field,
+        "fd": FD,
+        "list": List,
+        "exprfield": Field,
+        "valueparam": ValueParam,
+        "doc": lambda *x: None,
+        "reply": lambda *x: None,
+    }
 
 class Expression(object):
     def __add__(self, other):
