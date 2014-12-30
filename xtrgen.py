@@ -439,6 +439,12 @@ class Op(Expression):
             self.op = elem.attrib["op"]
             self.left = Header.parse_expression(elem[0], container)
             self.right = Header.parse_expression(elem[1], container)
+    def __add__(self, other):
+        # A little bit of constant folding
+        if (self.op == "+" and
+            isinstance(self.right, int) and isinstance(other, int)):
+            return self.left + (self.right + other)
+        return super(Op, self).__add__(other)
     def xtruss_expression(self, structbase):
         return "(%s %s %s)" % (xtruss_expression(self.left, structbase),
                                self.op,
