@@ -339,34 +339,45 @@ class List(object):
         if len(elem):
             self.nmembers = header.parse_expression(elem[0], container)
         else:
-            self.nmembers = LengthRef(container) # FIXME
+            self.nmembers = None
     def xtruss_fieldparser(self, offset, structbase):
         if str(self.type) == "char":
+            if self.nmembers == None:
+                nm = xtruss_expression(CVariable("len") - offset, structbase)
+            else:
+                nm = xtruss_expression(self.nmembers,structbase)
             return ("  xlog_param(xl, %s, STRING, %s, STRING(data, %s, %s));\n"
                     % (c_str(self.name),
-                       xtruss_expression(self.nmembers,structbase),
-                       xtruss_expression(offset, structbase),
-                       xtruss_expression(self.nmembers,structbase)))
+                       nm, xtruss_expression(offset, structbase), nm))
         ret =  "  /* LIST of %s %s @ %s */\n" % (
-            xtruss_expression(self.nmembers, structbase), self.type,
+            xtruss_expression(self.nmembers, structbase)
+            if self.nmembers != None else "", self.type,
             xtruss_expression(offset, structbase))
         ret += "  {\n"
         ret += "      int pos = %s;\n" % xtruss_expression(offset, structbase)
         ret += "      int i = 0;\n"
-        ret += "      int n = %s;\n" % (
-            xtruss_expression(self.nmembers, structbase),)
+        if self.nmembers != None:
+            ret += "      int n = %s;\n" % (
+                xtruss_expression(self.nmembers, structbase),)
         ret += "      char buf[64];\n"
-        ret += "      for (i = 0; i < n; i++) {\n"
+        if self.nmembers != None:
+            ret += "      for (i = 0; i < n; i++) {\n"
+        else:
+            ret += "      for (i = 0; pos + %s <= len; i++) {\n" % (
+                xtruss_expression(self.type.size, structbase),)
         ret += "          sprintf(buf, \"%%s[%%d]\", %s, i);\n" % (
             c_str(self.name),)
         ret += "        " + self.type.xtruss_fieldparser("buf", CVariable("pos"), structbase)
-        ret += "          pos += %s;\n" % xtruss_expression(self.type.size, structbase)
+        ret += "          pos += %s;\n" % (
+            xtruss_expression(self.type.size, structbase),)
         ret += "          if (i+1 < n && xlog_check_list_length(xl))\n"
         ret += "              break;\n"
         ret += "      }\n"
         ret += "  }\n"
         return ret
     def size(self):
+        if self.nmembers == None:
+            return CVariable("unknown_length")
         return self.nmembers * self.type.size
 
 class ValueParam(object):
@@ -393,6 +404,8 @@ class Expression(object):
         return Op("+", self, other)
     def __radd__(self, other):
         return Op("+", other, self)
+    def __sub__(self, other):
+        return Op("-", self, other)
     def __mul__(self, other):
         return Op("*", self, other)
 
