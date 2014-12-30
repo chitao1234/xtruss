@@ -95,16 +95,7 @@ class Header(object):
 
     @classmethod
     def parse_expression(self, elem, container=None):
-        if elem.tag == "op":
-            return Op(elem, container)
-        elif elem.tag == "fieldref":
-            return FieldRef(elem, container)
-        elif elem.tag == "value":
-            return int(elem.text)
-        elif elem.tag == "bit":
-            1 << int(elem.text)
-        else:
-            raise Exception, "Unsupported expression type %s" % ET.tostring(elem)
+        return ExpressionObjectifier.objectify(elem, container)
 
     def xtruss_requestparser(self):
         requests = [r for r in self.types.values() if isinstance(r, Request)]
@@ -386,6 +377,14 @@ class FieldRef(Expression):
 class LengthRef(Expression):
     def __init__(self, container):
         pass
+
+class ExpressionObjectifier(XMLObjectifier):
+    tagmap = {
+        "op": Op,
+        "fieldref": FieldRef,
+        "value": lambda elem, container: int(elem.text),
+        "bit": lambda elem, container: 1 << int(elem.text),
+    }
 
 def main():
     parser = argparse.ArgumentParser(description="xtruss code generator")
