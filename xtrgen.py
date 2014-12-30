@@ -106,6 +106,10 @@ class Header(object):
                     if isinstance(r, Request) and r.reply]
         requests.sort(key=lambda x: x.opcode)
         return "\n".join([r.reply.xtruss_replyparser() for r in requests])
+    def xtruss_eventparser(self):
+        events = [e for e in self.types.values() if isinstance(e, Event)]
+        events.sort(key=lambda x: x.number)
+        return "\n".join([e.xtruss_eventparser() for e in events])
 
 class PrimitiveTypes(Header):
     def __init__(self):
@@ -265,8 +269,25 @@ class Reply(Struct):
         ret += "  break;\n"
         return ret
 
-def Event(elem, header):
-    return None
+class Event(Struct):
+    def __init__(self, elem, header):
+        super(Event, self).__init__(elem, header)
+        self.number = int(elem.attrib["number"])
+        self.displayname = header.extension_name + self.name
+        self.header = header
+        class EventOffset(int):
+            def __add__(self, other):
+                return 4 - 1 + other
+        self.base = CVariable("pos") + EventOffset(1)
+    def xtruss_eventparser(self):
+        ret = ("case %s | %s:\n" %
+               (self.header.c_tag, str(self.number)))
+        ret += ("  /* %s */\n" % self.displayname)
+        ret += "  xlog_printf(xl, \"(\");\n"
+        ret += self.xtruss_structparser()
+        ret += "  xlog_printf(xl, \")\");\n"
+        ret += "  break;\n"
+        return ret
 
 def Error(elem, header):
     return None
@@ -484,6 +505,8 @@ def main():
     print Header(cfg.source).xtruss_requestparser()
     print "/* REPLIES */"
     print Header(cfg.source).xtruss_replyparser()
+    print "/* EVENTS */"
+    print Header(cfg.source).xtruss_eventparser()
 
 try:
     main()
