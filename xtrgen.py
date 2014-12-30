@@ -139,6 +139,8 @@ class PrimitiveTypes(Header):
             "INT32": PrimitiveType("INT32", xtruss_format="DEC32", size=4),
             "char": PrimitiveType("char", xtruss_format="HEX8", size=1),
             "void": PrimitiveType("void", xtruss_format="HEX8", size=1),
+            "float": PrimitiveType("float", xtruss_format="FLOAT32", size=4),
+            "double": PrimitiveType("double", xtruss_format="FLOAT64", size=8),
         }
 
 class Type(object):
