@@ -102,7 +102,7 @@ class Header(object):
         return ExpressionObjectifier.objectify(elem, container)
 
     def xtruss_known_extension(self):
-        return "    X(%s), %s) \\\n" % (self.c_tag, c_str(self.xname))
+        return "    X(%s, %s) \\\n" % (self.c_tag, c_str(self.xname))
     def xtruss_requestparser(self):
         requests = [r for r in self.types.values() if isinstance(r, Request)]
         requests.sort(key=lambda x: x.opcode)
@@ -267,7 +267,7 @@ class Request(Struct):
     def xtruss_requestparser(self):
         ret = ("case %s | %s:\n" %
                (self.header.c_tag, str(self.opcode)))
-        ret += ("  xlog_request_name(xl, req, %s, TRUE)\n" %
+        ret += ("  xlog_request_name(xl, req, %s, TRUE);\n" %
                 c_str(self.displayname))
         ret += self.xtruss_structparser()
         if self.reply:
