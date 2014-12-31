@@ -527,7 +527,7 @@ class LengthRef(Expression):
     def __init__(self, container):
         pass
     def xtruss_expression(self, structbase):
-        return "/* XXX LengthRef */"
+        return "FETCH32(data, 4)"
 
 class UnOp(Expression):
     def __init__(self, elem, container):
