@@ -514,7 +514,8 @@ class Op(Expression):
 class FieldRef(Expression):
     def __new__(cls, elem, container):
         # There's something magic about the name "length"
-        if elem.text == "length":
+        if (elem.text == "length" and
+            (isinstance(container, Request) or isinstance(container, Reply))):
             return LengthRef(container)
         return super(FieldRef, cls).__new__(cls, elem, container)
     def __init__(self, elem, container):

@@ -37,7 +37,7 @@ $(ALLOBJS): %.o: %.c
 	gcc $(CFLAGS) -MM $*.c > $*.d
 	gcc $(CFLAGS) $(INTERNALFLAGS) -c $*.c
 
-XCBPROTOHDRS = dpms dri2 shape xc_misc xevie xf86dri \
+XCBPROTOHDRS = dpms dri2 res shape xc_misc xevie xf86dri \
 	xf86vidmode xinerama xselinux xtest
 
 # XCB headers that we don't (yet) use and the features they need:
@@ -56,7 +56,6 @@ XCBPROTOHDRS = dpms dri2 shape xc_misc xevie xf86dri \
 #             - <fieldref>length</fieldref>
 # record      - <xidtype name="CONTEXT" />
 #             - <fieldref>length</fieldref>
-# res         - <fieldref>length</fieldref>
 # render      - supported natively
 # screensaver - <valueparam>
 # shm         - supported natively

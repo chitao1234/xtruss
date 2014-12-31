@@ -226,6 +226,7 @@ int in_set(struct set *s, const char *string)
     X(EXT_DPMS, "DPMS") \
     X(EXT_DRI2, "DRI2") \
     X(EXT_GENERICEVENT, "Generic Event Extension") \
+    X(EXT_RES, "X-Resource") \
     X(EXT_MITSHM, "MIT-SHM") \
     X(EXT_RENDER, "RENDER") \
     X(EXT_SHAPE, "SHAPE") \
