@@ -208,7 +208,7 @@ class Struct(Type):
                            enum=None, altenum=None, mask=None):
         return ("  xlog_param(xl, %s, SETBEGIN);\n" % (name,) +
                 self.xtruss_structparser(offset) +
-                "  xlog_set_end(xl)\n")
+                "  xlog_set_end(xl);\n")
     def offsetof(self, field):
         return self.base + sum([x.size() 
                         for x in self.contents[:self.contents.index(field)]])
@@ -569,20 +569,63 @@ def main():
 
     hdrs = [Header(s, [path.dirname(s)] + cfg.include_dir) for s in cfg.source]
 
-    print "/* EXTENSIONS */"
+    print "/* Make sure this is in KNOWNEXTENSIONS:"
     print "".join([hdr.xtruss_known_extension() for hdr in hdrs])
-    print "/* REQUESTS */"
+    print " */"
+    print ""
+    print "static int xtrgen_do_request(struct xlog *xl,"
+    print "    const unsigned char *data, int len, struct request *req)"
+    print "{"
+    print "    switch (req->opcode) {"
     print "\n".join([hdr.xtruss_requestparser() for hdr in hdrs])
-    print "/* REPLIES */"
+    print "      default: return 0;"
+    print "    }"
+    print "    return 1;"
+    print "}"
+    print ""
+    print "static int xtrgen_do_reply(struct xlog *xl,"
+    print "    const unsigned char *data, int len, struct request *req)"
+    print "{"
+    print "    switch (req->opcode) {"
     print "\n".join([hdr.xtruss_replyparser() for hdr in hdrs])
-    print "/* EVENTS (xlog_translate_event) */"
-    print "\n".join([hdr.xtruss_eventtranslator() for hdr in hdrs])
-    print "/* EVENTS (xlog_event) */"
+    print "      default: return 0;"
+    print "    }"
+    print "    return 1;"
+    print "}"
+    print ""
+    print "static const char *xtrgen_translate_event(int eventtype)"
+    print "{"
+    print "    switch (eventtype & ~0x80) {"
+    print "".join([hdr.xtruss_eventtranslator() for hdr in hdrs])
+    print "      default:"
+    print "        return NULL;"
+    print "    }"
+    print "}"
+    print ""
+    print "static void xtrgen_event(struct xlog *xl, int event,"
+    print "    const unsigned char *data, int len, int pos)"
+    print "{"
+    print "    switch (event) {"
     print "\n".join([hdr.xtruss_eventparser() for hdr in hdrs])
-    print "/* ERRORS (xlog_translate_error) */"
+    print "    }"
+    print "}"
+    print ""
+    print "static const char *xtrgen_translate_error(int errcode)"
+    print "{"
+    print "    switch (errcode) {"
     print "\n".join([hdr.xtruss_errortranslator() for hdr in hdrs])
-    print "/* ERRORS (xlog_do_error) */"
+    print "      default:"
+    print "        return NULL;"
+    print "    }"
+    print "}"
+    print ""
+    print "static void xtrgen_do_error(struct xlog *xl, int errcode,"
+    print "    const unsigned char *data, int len)"
+    print "{"
+    print "    switch (errcode) {"
     print "\n".join([hdr.xtruss_errorparser() for hdr in hdrs])
+    print "    }"
+    print "}"
 
 try:
     main()

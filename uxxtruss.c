@@ -223,9 +223,19 @@ int in_set(struct set *s, const char *string)
  */
 #define KNOWNEXTENSIONS(X) \
     X(EXT_BIGREQUESTS, "BIG-REQUESTS") \
+    X(EXT_DPMS, "DPMS") \
+    X(EXT_DRI2, "DRI2") \
     X(EXT_GENERICEVENT, "Generic Event Extension") \
     X(EXT_MITSHM, "MIT-SHM") \
-    X(EXT_RENDER, "RENDER")
+    X(EXT_RENDER, "RENDER") \
+    X(EXT_SHAPE, "SHAPE") \
+    X(EXT_XCMISC, "XC-MISC") \
+    X(EXT_XEVIE, "XEVIE") \
+    X(EXT_XF86DRI, "XFree86-DRI") \
+    X(EXT_XF86VIDMODE, "XFree86-VidModeExtension") \
+    X(EXT_XINERAMA, "XINERAMA") \
+    X(EXT_SELINUX, "SELinux") \
+    X(EXT_TEST, "XTEST") \
 
 /*
  * The number of bits left that the extension number is shifted in
@@ -1334,6 +1344,8 @@ void xlog_charinfo(struct xlog *xl, const unsigned char *data,
     xlog_param(xl, "attributes", DEC16, FETCH16(data, pos+10));
 }
 
+#include "xtrgen.c"
+
 const char *xlog_translate_event(int eventtype)
 {
     switch (eventtype & ~0x80) {
@@ -1406,7 +1418,7 @@ const char *xlog_translate_event(int eventtype)
       case EXT_MITSHM | 0:
 	return "ShmCompletion";
       default:
-	return NULL;
+	return xtrgen_translate_event(eventtype);
     }
 }
 
@@ -1864,6 +1876,7 @@ void xlog_event(struct xlog *xl, const unsigned char *data, int len, int pos,
         break;
       default:
 	/* unknown event */
+	xtrgen_event(xl, event, data, len, pos);
 	break;
     }
 
@@ -4632,7 +4645,9 @@ void xlog_do_request(struct xlog *xl, const void *vdata, int len)
 	break;
 
       default:
-	if (data[0] >= 128) {
+	if (xtrgen_do_request(xl, data, len, req))
+	    /* xtrgen handled it */;
+	else if (data[0] >= 128) {
 	    /*
 	     * Extension opcode.
 	     */
@@ -5587,7 +5602,10 @@ void xlog_do_reply(struct xlog *xl, struct request *req,
 	break;
 
       default:
-	xlog_printf(xl, "<unable to decode reply data>");
+	if (xtrgen_do_reply(xl, data, len, req))
+	    /* xtrgen handled it */;
+	else
+	    xlog_printf(xl, "<unable to decode reply data>");
 	break;
     }
 
@@ -5650,7 +5668,7 @@ const char *xlog_translate_error(int errcode)
       case EXT_RENDER | 4:
 	return "BadGlyph";
       default:
-	return NULL;
+	return xtrgen_translate_error(errcode);
     }
 }
 
@@ -5787,6 +5805,7 @@ void xlog_do_error(struct xlog *xl, struct request *req,
 	break;
       default:
 	/* UnknownError */
+	xtrgen_do_error(xl, errcode, data, len);
 	break;
     }
 

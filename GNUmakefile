@@ -37,6 +37,16 @@ $(ALLOBJS): %.o: %.c
 	gcc $(CFLAGS) -MM $*.c > $*.d
 	gcc $(CFLAGS) $(INTERNALFLAGS) -c $*.c
 
+XCBPROTOHDRS = dpms dri2  shape xc_misc xevie xf86dri \
+	xf86vidmode xinerama xselinux xtest
+
+XCBPROTODIR = xcb-proto
+
+XCBPROTOFILES = $(patsubst %,$(XCBPROTODIR)/src/%.xml,$(XCBPROTOHDRS))
+
+xtrgen.c: xtrgen.py $(XCBPROTOFILES)
+	python xtrgen.py $(XCBPROTOFILES) > xtrgen.c
+
 MANPAGES = xtruss.1
 
 doc: $(MANPAGES)
