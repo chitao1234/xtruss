@@ -54,15 +54,12 @@ XCBPROTOHDRS = dpms dri2 res shape xc_misc xevie xf86dri \
 #             - <xidtype name="MODE" />
 #             - <xidtype name="CRTC" />
 #             - <xidtype name="PROVIDER" />
-#             - <fieldref>length</fieldref>
 # record      - <xidtype name="CONTEXT" />
-#             - <fieldref>length</fieldref>
 # render      - supported natively
 # screensaver - <valueparam>
 # shm         - supported natively
 # sync        - <switch>
-# xfixes      - <fieldref>length</fieldref>
-#             - <xidtype name="REGION" />
+# xfixes      - <xidtype name="REGION" />
 #             - <xidtype name="BARRIER" />
 # xinput      - <switch>
 #             - <event xge="true">
