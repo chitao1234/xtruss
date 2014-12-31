@@ -39,6 +39,7 @@ class Header(object):
         if "extension-name" in root.attrib:
             self.extension_name = root.attrib["extension-name"]
             self.c_tag = "EXT_" + self.extension_name.upper()
+            self.xname = root.attrib["extension-xname"]
         self.import_header("xproto")
         self.types = { }
         retryqueue = { }
@@ -100,6 +101,8 @@ class Header(object):
     def parse_expression(self, elem, container=None):
         return ExpressionObjectifier.objectify(elem, container)
 
+    def xtruss_known_extension(self):
+        return "    X(%s), %s) \\\n" % (self.c_tag, c_str(self.xname))
     def xtruss_requestparser(self):
         requests = [r for r in self.types.values() if isinstance(r, Request)]
         requests.sort(key=lambda x: x.opcode)
@@ -560,6 +563,8 @@ def main():
 
     hdrs = [Header(s, [path.dirname(s)] + cfg.include_dir) for s in cfg.source]
 
+    print "/* EXTENSIONS */"
+    print "".join([hdr.xtruss_known_extension() for hdr in hdrs])
     print "/* REQUESTS */"
     print "\n".join([hdr.xtruss_requestparser() for hdr in hdrs])
     print "/* REPLIES */"
