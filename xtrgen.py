@@ -243,7 +243,7 @@ class Enum(Type):
                     header.parse_expression(item[0]))
     def xtruss_enum(self):
         return "".join([", %s, %s" % (c_str(n), v)
-                          for n, v in self.values.items()])
+                          for n, v in self.values.items()]) + ", (char *)NULL"
 
 # This is called (and named) as though it were a constructor.
 def TypeDef(elem, header):
