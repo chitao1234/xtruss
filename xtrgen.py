@@ -161,15 +161,17 @@ class Type(object):
 
 class ScalarType(Type):
     def xtruss_fieldparser(self, name, offset, structbase,
-                           enum=None, altenum=None):
+                           enum=None, altenum=None, mask=None):
         format = self.xtruss_format
         if enum != None:
             format = "ENUM"
+        elif mask != None:
+            format = "GENMASK"
         enum = enum or altenum
         if enum: format += " | SPECVAL"
         return "  xlog_param(xl, %s, %s, %s%s);\n" % (
             name, format, self.xtruss_fetcher(offset, structbase),
-            enum.xtruss_enum() if enum else "")
+            enum.xtruss_enum() if enum else mask.xtruss_enum() if mask else "")
     def xtruss_fetcher(self, offset, structbase):
         return "FETCH%d(data, %s)" % (
             self.size * 8, xtruss_expression(offset, structbase))
@@ -203,7 +205,7 @@ class Struct(Type):
             offset += c.size()
         return ret
     def xtruss_fieldparser(self, name, offset, structbase,
-                           enum=None, altenum=None):
+                           enum=None, altenum=None, mask=None):
         return ("  xlog_param(xl, %s, SETBEGIN);\n" % (name,) +
                 self.xtruss_structparser(offset) +
                 "  xlog_set_end(xl)\n")
@@ -372,7 +374,8 @@ class Pad(object):
     def __init__(self, elem, header, container):
         self.align = int(elem.attrib.get("align", 1))
         self.bytes = int(elem.attrib.get("bytes", 0))
-    def xtruss_fieldparser(self, offset, structbase, enum=None, altenum=None):
+    def xtruss_fieldparser(self, offset, structbase, enum=None, altenum=None,
+                           mask=None):
         return ""
     def size(self):
         return self.bytes
@@ -397,7 +400,7 @@ class Field(object):
     def xtruss_fieldparser(self, offset, structbase):
         return self.type.xtruss_fieldparser(c_str(self.name), offset,
                                             structbase,
-                                            self.enum, self.altenum)
+                                            self.enum, self.altenum, self.mask)
     def xtruss_fetcher(self, structbase):
         return self.type.xtruss_fetcher(self.container.offsetof(self),
                                         structbase)
