@@ -223,6 +223,7 @@ int in_set(struct set *s, const char *string)
  */
 #define KNOWNEXTENSIONS(X) \
     X(EXT_BIGREQUESTS, "BIG-REQUESTS") \
+    X(EXT_COMPOSITE, "Composite") \
     X(EXT_DPMS, "DPMS") \
     X(EXT_DRI2, "DRI2") \
     X(EXT_GENERICEVENT, "Generic Event Extension") \
@@ -234,6 +235,7 @@ int in_set(struct set *s, const char *string)
     X(EXT_XEVIE, "XEVIE") \
     X(EXT_XF86DRI, "XFree86-DRI") \
     X(EXT_XF86VIDMODE, "XFree86-VidModeExtension") \
+    X(EXT_XFIXES, "XFIXES") \
     X(EXT_XINERAMA, "XINERAMA") \
     X(EXT_SELINUX, "SELinux") \
     X(EXT_TEST, "XTEST") \
@@ -784,6 +786,8 @@ enum {
     GLYPHSET,			       /* RENDER extension */
     GLYPHABLE,			       /* RENDER extension */
     FIXED,			       /* RENDER extension */
+    REGION,			       /* XFIXES extension */
+    BARRIER,			       /* XFIXES extension */
     SPECVAL = 0x8000
 };
 
@@ -1118,6 +1122,12 @@ void xlog_param(struct xlog *xl, const char *paramname, int type, ...)
 		 * GLYPHABLE can be FONTABLE or GLYPHSET. Sigh.
 		 */
 		xlog_printf(xl, "gsfg#%08X", ival);
+		break;
+	      case REGION:
+		xlog_printf(xl, "r#%08X", ival);
+		break;
+	      case BARRIER:
+		xlog_printf(xl, "b#%08X", ival);
 		break;
 	      case EVENTMASK:
 		writemask(xl, ival,

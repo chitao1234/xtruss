@@ -37,14 +37,12 @@ $(ALLOBJS): %.o: %.c
 	gcc $(CFLAGS) -MM $*.c > $*.d
 	gcc $(CFLAGS) $(INTERNALFLAGS) -c $*.c
 
-XCBPROTOHDRS = dpms dri2 res shape xc_misc xevie xf86dri \
-	xf86vidmode xinerama xselinux xtest
+XCBPROTOHDRS = composite dpms dri2 res shape xc_misc xevie xf86dri \
+	xf86vidmode xfixes xinerama xselinux xtest
 
 # XCB headers that we don't (yet) use and the features they need:
 # bigreq      - supported natively
-# damage      - <xidtype name="REGION" />
-#             - <xidtype name="DAMAGE" />
-# composite   - <xidtype name="REGION" />
+# damage      - <xidtype name="DAMAGE" />
 # dri3        - <fd>
 # ge          - supported natively
 # glx         - type="double"
@@ -59,8 +57,6 @@ XCBPROTOHDRS = dpms dri2 res shape xc_misc xevie xf86dri \
 # screensaver - <valueparam>
 # shm         - supported natively
 # sync        - <switch>
-# xfixes      - <xidtype name="REGION" />
-#             - <xidtype name="BARRIER" />
 # xinput      - <switch>
 #             - <event xge="true">
 # xkb         - <popcount>
