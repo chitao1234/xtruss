@@ -449,7 +449,10 @@ class List(object):
         ret += "        " + self.type.xtruss_fieldparser("buf", CVariable("pos"), structbase)
         ret += "          pos += %s;\n" % (
             xtruss_expression(self.type.size, structbase),)
-        ret += "          if (i+1 < n && xlog_check_list_length(xl))\n"
+        if self.nmembers == None:
+            ret += "          if (pos + %s < len && xlog_check_list_length(xl))\n" % (xtruss_expression(self.type.size, structbase),)
+        else:
+            ret += "          if (i+1 < n && xlog_check_list_length(xl))\n"
         ret += "              break;\n"
         ret += "      }\n"
         ret += "  }\n"
