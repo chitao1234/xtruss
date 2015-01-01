@@ -224,6 +224,7 @@ int in_set(struct set *s, const char *string)
 #define KNOWNEXTENSIONS(X) \
     X(EXT_BIGREQUESTS, "BIG-REQUESTS") \
     X(EXT_COMPOSITE, "Composite") \
+    X(EXT_DAMAGE, "DAMAGE") \
     X(EXT_DPMS, "DPMS") \
     X(EXT_DRI2, "DRI2") \
     X(EXT_GENERICEVENT, "Generic Event Extension") \
@@ -781,6 +782,7 @@ enum {
     SETBEGIN,
     NOTHING,
     NOTEVENEQUALSIGN,
+    DAMAGE,			       /* DAMAGE extension */
     PICTURE,			       /* RENDER extension */
     PICTFORMAT,			       /* RENDER extension */
     GLYPHSET,			       /* RENDER extension */
@@ -1079,6 +1081,9 @@ void xlog_param(struct xlog *xl, const char *paramname, int type, ...)
 		break;
 	      case VISUALID:
 		xlog_printf(xl, "v#%08X", ival);
+		break;
+	      case DAMAGE:
+		xlog_printf(xl, "d#%08X", ival);
 		break;
 	      case PICTURE:
 		xlog_printf(xl, "pc#%08X", ival);
