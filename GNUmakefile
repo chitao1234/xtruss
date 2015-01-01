@@ -45,7 +45,7 @@ XCBPROTOHDRS = composite damage dpms dri2 shape sync xc_misc xevie xf86dri \
 # dri3        - <fd>
 # ge          - supported natively
 # glx         - type="double"
-# present     - <switch>
+# present     - <field type="CARD64">
 # randr       - <xidtype name="OUTPUT" />
 #             - <xidtype name="MODE" />
 #             - <xidtype name="CRTC" />
