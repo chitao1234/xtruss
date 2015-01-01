@@ -546,6 +546,12 @@ class UnOp(Expression):
         return "(%s %s)" % (self.op,
                             xtruss_expression(self.operand, structbase))
 
+class PopCount(Expression):
+    def __init__(self, elem, container):
+        self.operand = Header.parse_expression(elem[0], container)
+    def xtruss_expression(self, structbase):
+        return "popcount(%s)" % ( xtruss_expression(self.operand, structbase),)
+
 class CVariable(Expression):
     def __init__(self, var):
         self.var =  var
@@ -559,6 +565,7 @@ class ExpressionObjectifier(XMLObjectifier):
         "value": lambda elem, container: int(elem.text),
         "bit": lambda elem, container: 1 << int(elem.text),
         "unop": UnOp,
+        "popcount": PopCount,
     }
 
 def xtruss_expression(e, structbase):
