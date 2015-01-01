@@ -57,7 +57,7 @@ XCBPROTOHDRS = composite damage dpms dri2 shape sync xc_misc xevie xf86dri \
 # res         - nested <list>
 # screensaver - <valueparam>
 # shm         - supported natively
-# xinput      - <switch>
+# xinput      - <fieldref> to <case> field
 # xkb         - <popcount>
 #             - <switch>
 # xprint      - <valueparam>
