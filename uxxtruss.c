@@ -232,6 +232,7 @@ int in_set(struct set *s, const char *string)
     X(EXT_MITSHM, "MIT-SHM") \
     X(EXT_RENDER, "RENDER") \
     X(EXT_SHAPE, "SHAPE") \
+    X(EXT_SYNC, "SYNC") \
     X(EXT_XCMISC, "XC-MISC") \
     X(EXT_XEVIE, "XEVIE") \
     X(EXT_XF86DRI, "XFree86-DRI") \
@@ -788,6 +789,9 @@ enum {
     GLYPHSET,			       /* RENDER extension */
     GLYPHABLE,			       /* RENDER extension */
     FIXED,			       /* RENDER extension */
+    COUNTER,			       /* SYNC extension */
+    ALARM,			       /* SYNC extension */
+    FENCE,			       /* SYNC extension */
     REGION,			       /* XFIXES extension */
     BARRIER,			       /* XFIXES extension */
     SPECVAL = 0x8000
@@ -1127,6 +1131,15 @@ void xlog_param(struct xlog *xl, const char *paramname, int type, ...)
 		 * GLYPHABLE can be FONTABLE or GLYPHSET. Sigh.
 		 */
 		xlog_printf(xl, "gsfg#%08X", ival);
+		break;
+	      case COUNTER:
+		xlog_printf(xl, "ctr#%08X", ival);
+		break;
+	      case ALARM:
+		xlog_printf(xl, "alm#%08X", ival);
+		break;
+	      case FENCE:
+		xlog_printf(xl, "fnc#%08X", ival);
 		break;
 	      case REGION:
 		xlog_printf(xl, "r#%08X", ival);
