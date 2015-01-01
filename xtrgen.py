@@ -303,13 +303,22 @@ class Event(Struct):
         self.number = int(elem.attrib["number"])
         self.displayname = header.extension_name + self.name
         self.header = header
+        self.is_genericevent = "xge" in elem.attrib
         class EventOffset(int):
             def __add__(self, other):
                 return 4 - 1 + other
-        self.base = CVariable("pos") + EventOffset(1)
+        if self.is_genericevent:
+            self.base = CVariable("pos") + 10
+        else:
+            self.base = CVariable("pos") + EventOffset(1)
     def xtruss_eventtranslator(self):
-        ret = ("case %s | %s:\n" %
-               (self.header.c_tag, str(self.number)))
+        if self.is_genericevent:
+            ret = ("case %s | GENERICEVENT | %s:\n" %
+                   (self.header.c_tag, str(self.number)))
+        else:
+            ret = ("case %s | %s:\n" %
+
+                   (self.header.c_tag, str(self.number)))
         ret += "  return %s;\n" % c_str(self.displayname)
         return ret
     def xtruss_eventparser(self):

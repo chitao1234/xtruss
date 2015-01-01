@@ -47,7 +47,6 @@ XCBPROTOHDRS = composite dpms dri2 res shape xc_misc xevie xf86dri \
 # ge          - supported natively
 # glx         - type="double"
 # present     - <switch>
-#             - <event xge="true">
 # randr       - <xidtype name="OUTPUT" />
 #             - <xidtype name="MODE" />
 #             - <xidtype name="CRTC" />
@@ -58,7 +57,6 @@ XCBPROTOHDRS = composite dpms dri2 res shape xc_misc xevie xf86dri \
 # shm         - supported natively
 # sync        - <switch>
 # xinput      - <switch>
-#             - <event xge="true">
 # xkb         - <popcount>
 # xprint      - <valueparam>
 # xproto      - supported natively
