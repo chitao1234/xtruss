@@ -475,11 +475,27 @@ class List(object):
         return self.nmembers * self.type.size
 
 class ValueParam(object):
+    # A <valueparam> doesn't really give us enough information to
+    # properly decode what it's all about, so our decoding will
+    # necessarily be a bit rudimentary.
     def __init__(self, elem, header, container):
-        pass
+        self.value_mask_type = header.get_type('type',
+                                               elem.attrib["value-mask-type"])
+        self.value_mask_name = elem.attrib["value-mask-name"]
+        self.value_list_name = elem.attrib["value-list-name"]
     def size(self):
         # FIXME
-        return 0
+        return CVariable("unknown_length")
+    def xtruss_fieldparser(self, offset, structbase):
+        ret = self.value_mask_type.xtruss_fieldparser(
+            c_str(self.value_mask_name), offset, structbase)
+        ret += ("  xlog_param(xl, %s, HEXSTRING4, %s, "
+                "STRING(data, %s, %s));\n" % (
+            c_str(self.value_list_name),
+            xtruss_expression((CVariable("len") - offset)/4, structbase),
+            xtruss_expression(offset, structbase),
+            xtruss_expression(CVariable("len") - offset, structbase)))
+        return ret
 
 class BaseCase(object):
     def __init__(self, elem, header, container, key):
@@ -556,6 +572,8 @@ class Expression(object):
         return Op("-", self, other)
     def __mul__(self, other):
         return Op("*", self, other)
+    def __div__(self, other):
+        return Op("/", self, other)
     def __and__(self, other):
         return Op("&", self, other)
 
