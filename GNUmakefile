@@ -52,6 +52,7 @@ XCBPROTOHDRS = composite damage dpms dri2 shape xc_misc xevie xf86dri \
 #             - <xidtype name="PROVIDER" />
 #             - nested <list>
 # record      - <xidtype name="CONTEXT" />
+#             - nested <list>
 # render      - supported natively
 # res         - nested <list>
 # screensaver - <valueparam>
