@@ -231,6 +231,7 @@ int in_set(struct set *s, const char *string)
     X(EXT_RES, "X-Resource") \
     X(EXT_MITSHM, "MIT-SHM") \
     X(EXT_RENDER, "RENDER") \
+    X(EXT_SCREENSAVER, "MIT-SCREEN-SAVER") \
     X(EXT_SHAPE, "SHAPE") \
     X(EXT_SYNC, "SYNC") \
     X(EXT_XCMISC, "XC-MISC") \

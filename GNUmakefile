@@ -37,7 +37,7 @@ $(ALLOBJS): %.o: %.c
 	gcc $(CFLAGS) -MM $*.c > $*.d
 	gcc $(CFLAGS) $(INTERNALFLAGS) -c $*.c
 
-XCBPROTOHDRS = composite damage dpms dri2 shape sync xc_misc xevie xf86dri \
+XCBPROTOHDRS = composite damage dpms dri2 screensaver shape sync xc_misc xevie xf86dri \
 	xf86vidmode xfixes xinerama xselinux xtest
 
 # XCB headers that we don't (yet) use and the features they need:
@@ -55,12 +55,11 @@ XCBPROTOHDRS = composite damage dpms dri2 shape sync xc_misc xevie xf86dri \
 #             - nested <list>
 # render      - supported natively
 # res         - nested <list>
-# screensaver - <valueparam>
 # shm         - supported natively
 # xinput      - <fieldref> to <case> field
 # xkb         - <popcount>
 #             - <switch>
-# xprint      - <valueparam>
+# xprint      - multple <valueparam>s in a message
 # xproto      - supported natively
 # xvmc        - <fd>
 # xv          - <fd>
