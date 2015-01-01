@@ -5,6 +5,7 @@ from copy import copy
 from errno import ENOENT
 from os import path
 import sys
+import operator
 
 import xml.etree.ElementTree as ET
 
@@ -152,6 +153,7 @@ class PrimitiveTypes(Header):
 
 class Type(object):
     def __init__(self, elem, header):
+        self.header = header
         self.setname(elem)
     def setname(self, elem):
         self.name = elem.attrib["name"]
@@ -478,6 +480,51 @@ class ValueParam(object):
         # FIXME
         return 0
 
+class BitCase(object):
+    def __init__(self, elem, header, container, key):
+        self.key = key
+        self.tests = []
+        self.members = []
+        for subelem in elem:
+            if subelem.tag == "enumref":
+                self.tests.append(header.parse_expression(subelem, container))
+            else:
+                self.members.append(
+                    StructObjectifier.objectify(subelem, header, container))
+    def condition(self):
+        return self.key & (reduce(operator.__or__, self.tests))
+    def xtruss_fieldparser(self, offset, structbase):
+        ret = ("if (%s) {\n" % xtruss_expression(self.condition(), structbase))
+        for m in self.members:
+            ret += m.xtruss_fieldparser(offset, structbase)
+            offset += m.size()
+        ret += "}\n"
+        return ret
+    def size(self):
+        return GenericExpression("%s ? %s : 0", self.condition(),
+                                 sum([m.size() for m in self.members]))
+
+class Switch(object):
+    def __init__(self, elem, header, container):
+        self.key = header.parse_expression(elem[0], container)
+        self.cases = []
+        for subelem in elem[1:]:
+            self.cases.append(SwitchObjectifier.objectify(subelem, header,
+                                                          container, self.key))
+    def xtruss_fieldparser(self, offset, structbase):
+        ret = ""
+        for case in self.cases:
+            ret += case.xtruss_fieldparser(offset, structbase);
+            offset += case.size()
+        return ret
+    def size(self):
+        return sum([case.size() for case in self.cases])
+
+class SwitchObjectifier(XMLObjectifier):
+    tagmap = {
+        "bitcase": BitCase,
+    }
+
 class StructObjectifier(XMLObjectifier):
     tagmap = {
         "pad": Pad,
@@ -486,6 +533,7 @@ class StructObjectifier(XMLObjectifier):
         "list": List,
         "exprfield": Field,
         "valueparam": ValueParam,
+        "switch": Switch,
         "doc": lambda *x: None,
         "reply": lambda *x: None,
     }
@@ -499,6 +547,8 @@ class Expression(object):
         return Op("-", self, other)
     def __mul__(self, other):
         return Op("*", self, other)
+    def __and__(self, other):
+        return Op("&", self, other)
 
 class Op(Expression):
     def __init__(self, *args):
@@ -538,6 +588,10 @@ class LengthRef(Expression):
     def xtruss_expression(self, structbase):
         return "FETCH32(data, 4)"
 
+def EnumRef(elem, container):
+    e = container.header.get_type("enum", elem.attrib["ref"])
+    return e.values[elem.text]
+
 class UnOp(Expression):
     def __init__(self, elem, container):
         self.op = elem.attrib["op"]
@@ -558,12 +612,30 @@ class CVariable(Expression):
     def xtruss_expression(self, structbase):
         return self.var
 
+class GenericExpression(Expression):
+    def __init__(self, format, *args):
+        self.format = format
+        self.args = args
+    def xtruss_expression(self, structbase):
+        return (self.format %
+                tuple([xtruss_expression(arg, structbase)
+                       for arg in self.args]))
+
+class QueryColon(Expression):
+    def __init__(cond, iftrue, iffalse):
+        self.cond = cond
+        self.iftrue = iftrue
+        self.iffalse = iffalse
+    def xtruss_expression(self, structbase):
+        return "(%s ? %s : %s)" % (self.cond, self.iftrue, self.iffalse)
+
 class ExpressionObjectifier(XMLObjectifier):
     tagmap = {
         "op": Op,
         "fieldref": FieldRef,
         "value": lambda elem, container: int(elem.text),
         "bit": lambda elem, container: 1 << int(elem.text),
+        "enumref": EnumRef,
         "unop": UnOp,
         "popcount": PopCount,
     }
