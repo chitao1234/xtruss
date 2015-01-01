@@ -69,6 +69,7 @@ XCBPROTODIR = xcb-proto
 
 XCBPROTOFILES = $(patsubst %,$(XCBPROTODIR)/src/%.xml,$(XCBPROTOHDRS))
 
+uxxtruss.c: xtrgen.c
 xtrgen.c: xtrgen.py $(XCBPROTOFILES)
 	python xtrgen.py $(XCBPROTOFILES) > xtrgen.c
 
