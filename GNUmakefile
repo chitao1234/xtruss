@@ -60,6 +60,7 @@ XCBPROTOHDRS = composite damage dpms dri2 shape xc_misc xevie xf86dri \
 # sync        - <switch>
 # xinput      - <switch>
 # xkb         - <popcount>
+#             - <switch>
 # xprint      - <valueparam>
 # xproto      - supported natively
 # xvmc        - <fd>
