@@ -51,6 +51,7 @@ XCBPROTOHDRS = composite dpms dri2 shape xc_misc xevie xf86dri \
 #             - <xidtype name="MODE" />
 #             - <xidtype name="CRTC" />
 #             - <xidtype name="PROVIDER" />
+#             - nested <list>
 # record      - <xidtype name="CONTEXT" />
 # render      - supported natively
 # res         - nested <list>
