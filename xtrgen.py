@@ -3,6 +3,7 @@
 import argparse
 from copy import copy
 from errno import ENOENT
+from functools import partial
 from os import path
 import sys
 import operator
@@ -480,7 +481,7 @@ class ValueParam(object):
         # FIXME
         return 0
 
-class BitCase(object):
+class BaseCase(object):
     def __init__(self, elem, header, container, key):
         self.key = key
         self.tests = []
@@ -491,8 +492,6 @@ class BitCase(object):
             else:
                 self.members.append(
                     StructObjectifier.objectify(subelem, header, container))
-    def condition(self):
-        return self.key & (reduce(operator.__or__, self.tests))
     def xtruss_fieldparser(self, offset, structbase):
         ret = ("if (%s) {\n" % xtruss_expression(self.condition(), structbase))
         for m in self.members:
@@ -503,6 +502,15 @@ class BitCase(object):
     def size(self):
         return GenericExpression("%s ? %s : 0", self.condition(),
                                  sum([m.size() for m in self.members]))
+
+class BitCase(BaseCase):
+    def condition(self):
+        return self.key & (reduce(operator.__or__, self.tests))
+
+class Case(BaseCase):
+    def condition(self):
+        return reduce(partial(Op, '||'),
+                      [Op("==", self.key, t) for t in self.tests])
 
 class Switch(object):
     def __init__(self, elem, header, container):
@@ -523,6 +531,7 @@ class Switch(object):
 class SwitchObjectifier(XMLObjectifier):
     tagmap = {
         "bitcase": BitCase,
+        "case": Case,
     }
 
 class StructObjectifier(XMLObjectifier):
