@@ -113,28 +113,28 @@ class Header(object):
     def xtruss_requestparser(self):
         requests = [r for r in self.types.values() if isinstance(r, Request)]
         requests.sort(key=lambda x: x.opcode)
-        return "\n".join([r.xtruss_requestparser() for r in requests])
+        return "".join([r.xtruss_requestparser() for r in requests])
     def xtruss_replyparser(self):
         requests = [r for r in self.types.values()
                     if isinstance(r, Request) and r.reply]
         requests.sort(key=lambda x: x.opcode)
-        return "\n".join([r.reply.xtruss_replyparser() for r in requests])
+        return "".join([r.reply.xtruss_replyparser() for r in requests])
     def xtruss_eventtranslator(self):
         events = [e for e in self.types.values() if isinstance(e, Event)]
         events.sort(key=lambda x: x.number)
-        return "\n".join([e.xtruss_eventtranslator() for e in events])
+        return "".join([e.xtruss_eventtranslator() for e in events])
     def xtruss_eventparser(self):
         events = [e for e in self.types.values() if isinstance(e, Event)]
         events.sort(key=lambda x: x.number)
-        return "\n".join([e.xtruss_eventparser() for e in events])
+        return "".join([e.xtruss_eventparser() for e in events])
     def xtruss_errortranslator(self):
         errors = [e for e in self.types.values() if isinstance(e, Error)]
         errors.sort(key=lambda x: x.number)
-        return "\n".join([e.xtruss_errortranslator() for e in errors])
+        return "".join([e.xtruss_errortranslator() for e in errors])
     def xtruss_errorparser(self):
         errors = [e for e in self.types.values() if isinstance(e, Error)]
         errors.sort(key=lambda x: x.number)
-        return "\n".join([e.xtruss_errorparser() for e in errors])
+        return "".join([e.xtruss_errorparser() for e in errors])
 
 class PrimitiveTypes(Header):
     def __init__(self):
@@ -699,7 +699,7 @@ def main():
     print "    const unsigned char *data, int len, struct request *req)"
     print "{"
     print "    switch (req->opcode) {"
-    print indent(6, "\n".join([hdr.xtruss_requestparser() for hdr in hdrs]))
+    print indent(6, "".join([hdr.xtruss_requestparser() for hdr in hdrs])),
     print "      default: return 0;"
     print "    }"
     print "    return 1;"
@@ -709,7 +709,7 @@ def main():
     print "    const unsigned char *data, int len, struct request *req)"
     print "{"
     print "    switch (req->opcode) {"
-    print indent(6, "\n".join([hdr.xtruss_replyparser() for hdr in hdrs]))
+    print indent(6, "".join([hdr.xtruss_replyparser() for hdr in hdrs])),
     print "      default: return 0;"
     print "    }"
     print "    return 1;"
@@ -718,7 +718,7 @@ def main():
     print "static const char *xtrgen_translate_event(int eventtype)"
     print "{"
     print "    switch (eventtype & ~0x80) {"
-    print indent(6, "".join([hdr.xtruss_eventtranslator() for hdr in hdrs]))
+    print indent(6, "".join([hdr.xtruss_eventtranslator() for hdr in hdrs])),
     print "      default:"
     print "        return NULL;"
     print "    }"
@@ -728,14 +728,14 @@ def main():
     print "    const unsigned char *data, int len, int pos)"
     print "{"
     print "    switch (event) {"
-    print indent(6, "\n".join([hdr.xtruss_eventparser() for hdr in hdrs]))
+    print indent(6, "".join([hdr.xtruss_eventparser() for hdr in hdrs])),
     print "    }"
     print "}"
     print ""
     print "static const char *xtrgen_translate_error(int errcode)"
     print "{"
     print "    switch (errcode) {"
-    print indent(6, "\n".join([hdr.xtruss_errortranslator() for hdr in hdrs]))
+    print indent(6, "".join([hdr.xtruss_errortranslator() for hdr in hdrs])),
     print "      default:"
     print "        return NULL;"
     print "    }"
@@ -745,7 +745,7 @@ def main():
     print "    const unsigned char *data, int len)"
     print "{"
     print "    switch (errcode) {"
-    print indent(6, "\n".join([hdr.xtruss_errorparser() for hdr in hdrs]))
+    print indent(6, "".join([hdr.xtruss_errorparser() for hdr in hdrs])),
     print "    }"
     print "}"
 
