@@ -5,6 +5,7 @@ from copy import copy
 from errno import ENOENT
 from functools import partial
 from os import path
+import re
 import sys
 import operator
 
@@ -13,6 +14,10 @@ import xml.etree.ElementTree as ET
 def c_str(s):
     # FIXME
     return '"%s"' % s
+
+bol = re.compile("^(?!$)", re.MULTILINE)
+def indent(n, s):
+    return bol.sub(" " * n, s)
 
 class XMLObjectifier(object):
     @classmethod
@@ -104,7 +109,7 @@ class Header(object):
         return ExpressionObjectifier.objectify(elem, container)
 
     def xtruss_known_extension(self):
-        return "    X(%s, %s) \\\n" % (self.c_tag, c_str(self.xname))
+        return "X(%s, %s) \\\n" % (self.c_tag, c_str(self.xname))
     def xtruss_requestparser(self):
         requests = [r for r in self.types.values() if isinstance(r, Request)]
         requests.sort(key=lambda x: x.opcode)
@@ -172,7 +177,7 @@ class ScalarType(Type):
             format = "GENMASK"
         enum = enum or altenum
         if enum: format += " | SPECVAL"
-        return "  xlog_param(xl, %s, %s, %s%s);\n" % (
+        return "xlog_param(xl, %s, %s, %s%s);\n" % (
             name, format, self.xtruss_fetcher(offset, structbase),
             enum.xtruss_enum() if enum else mask.xtruss_enum() if mask else "")
     def xtruss_fetcher(self, offset, structbase):
@@ -209,9 +214,9 @@ class Struct(Type):
         return ret
     def xtruss_fieldparser(self, name, offset, structbase,
                            enum=None, altenum=None, mask=None):
-        return ("  xlog_param(xl, %s, SETBEGIN);\n" % (name,) +
+        return ("xlog_param(xl, %s, SETBEGIN);\n" % (name,) +
                 self.xtruss_structparser(offset) +
-                "  xlog_set_end(xl);\n")
+                "xlog_set_end(xl);\n")
     def offsetof(self, field):
         return self.base + sum([x.size() 
                         for x in self.contents[:self.contents.index(field)]])
@@ -272,7 +277,7 @@ class Request(Struct):
                (self.header.c_tag, str(self.opcode)))
         ret += ("  xlog_request_name(xl, req, %s, TRUE);\n" %
                 c_str(self.displayname))
-        ret += self.xtruss_structparser()
+        ret += indent(2, self.xtruss_structparser())
         if self.reply:
             ret += "  req->replies = 1;\n"
         ret += "  break;\n"
@@ -295,7 +300,7 @@ class Reply(Struct):
         ret = ("case %s | %s:\n" %
                (self.header.c_tag, str(self.request.opcode)))
         ret += ("  /* %s */\n" % self.request.displayname)
-        ret += self.xtruss_structparser()
+        ret += indent(2, self.xtruss_structparser())
         ret += "  break;\n"
         return ret
 
@@ -329,7 +334,7 @@ class Event(Struct):
                (self.header.c_tag, str(self.number)))
         ret += ("  /* %s */\n" % self.displayname)
         ret += "  xlog_printf(xl, \"(\");\n"
-        ret += self.xtruss_structparser()
+        ret += indent(2, self.xtruss_structparser())
         ret += "  xlog_printf(xl, \")\");\n"
         ret += "  break;\n"
         return ret
@@ -359,7 +364,7 @@ class Error(Struct):
                (self.header.c_tag, str(self.number)))
         ret += ("  /* %s */\n" % self.displayname)
         ret += "  xlog_printf(xl, \"(\");\n"
-        ret += self.xtruss_structparser()
+        ret += indent(2, self.xtruss_structparser())
         ret += "  xlog_printf(xl, \")\");\n"
         ret += "  break;\n"
         return ret
@@ -437,37 +442,38 @@ class List(object):
                 nm = xtruss_expression(CVariable("len") - offset, structbase)
             else:
                 nm = xtruss_expression(self.nmembers,structbase)
-            return ("  xlog_param(xl, %s, STRING, %s, STRING(data, %s, %s));\n"
+            return ("xlog_param(xl, %s, STRING, %s, STRING(data, %s, %s));\n"
                     % (c_str(self.name),
                        nm, xtruss_expression(offset, structbase), nm))
-        ret =  "  /* LIST of %s %s @ %s */\n" % (
+        ret =  "/* LIST of %s %s @ %s */\n" % (
             xtruss_expression(self.nmembers, structbase)
             if self.nmembers != None else "", self.type,
             xtruss_expression(offset, structbase))
-        ret += "  {\n"
-        ret += "      int pos = %s;\n" % xtruss_expression(offset, structbase)
-        ret += "      int i = 0;\n"
+        ret += "{\n"
+        ret += "    int pos = %s;\n" % xtruss_expression(offset, structbase)
+        ret += "    int i = 0;\n"
         if self.nmembers != None:
-            ret += "      int n = %s;\n" % (
+            ret += "    int n = %s;\n" % (
                 xtruss_expression(self.nmembers, structbase),)
-        ret += "      char buf[64];\n"
+        ret += "    char buf[64];\n"
         if self.nmembers != None:
-            ret += "      for (i = 0; i < n; i++) {\n"
+            ret += "    for (i = 0; i < n; i++) {\n"
         else:
-            ret += "      for (i = 0; pos + %s <= len; i++) {\n" % (
+            ret += "    for (i = 0; pos + %s <= len; i++) {\n" % (
                 xtruss_expression(self.type.size, structbase),)
-        ret += "          sprintf(buf, \"%%s[%%d]\", %s, i);\n" % (
+        ret += "        sprintf(buf, \"%%s[%%d]\", %s, i);\n" % (
             c_str(self.name),)
-        ret += "        " + self.type.xtruss_fieldparser("buf", CVariable("pos"), structbase)
-        ret += "          pos += %s;\n" % (
+        ret += indent(8,
+            self.type.xtruss_fieldparser("buf", CVariable("pos"), structbase))
+        ret += "        pos += %s;\n" % (
             xtruss_expression(self.type.size, structbase),)
         if self.nmembers == None:
-            ret += "          if (pos + %s < len && xlog_check_list_length(xl))\n" % (xtruss_expression(self.type.size, structbase),)
+            ret += "        if (pos + %s < len && xlog_check_list_length(xl))\n" % (xtruss_expression(self.type.size, structbase),)
         else:
-            ret += "          if (i+1 < n && xlog_check_list_length(xl))\n"
-        ret += "              break;\n"
-        ret += "      }\n"
-        ret += "  }\n"
+            ret += "        if (i+1 < n && xlog_check_list_length(xl))\n"
+        ret += "            break;\n"
+        ret += "    }\n"
+        ret += "}\n"
         return ret
     def size(self):
         if self.nmembers == None:
@@ -489,7 +495,7 @@ class ValueParam(object):
     def xtruss_fieldparser(self, offset, structbase):
         ret = self.value_mask_type.xtruss_fieldparser(
             c_str(self.value_mask_name), offset, structbase)
-        ret += ("  xlog_param(xl, %s, HEXSTRING4, %s, "
+        ret += ("xlog_param(xl, %s, HEXSTRING4, %s, "
                 "STRING(data, %s, %s));\n" % (
             c_str(self.value_list_name),
             xtruss_expression((CVariable("len") - offset)/4, structbase),
@@ -511,7 +517,7 @@ class BaseCase(object):
     def xtruss_fieldparser(self, offset, structbase):
         ret = ("if (%s) {\n" % xtruss_expression(self.condition(), structbase))
         for m in self.members:
-            ret += m.xtruss_fieldparser(offset, structbase)
+            ret += indent(4, m.xtruss_fieldparser(offset, structbase))
             offset += m.size()
         ret += "}\n"
         return ret
@@ -686,14 +692,14 @@ def main():
     hdrs = [Header(s, [path.dirname(s)] + cfg.include_dir) for s in cfg.source]
 
     print "/* Make sure this is in KNOWNEXTENSIONS:"
-    print "".join([hdr.xtruss_known_extension() for hdr in hdrs])
+    print indent(4, "".join([hdr.xtruss_known_extension() for hdr in hdrs]))
     print " */"
     print ""
     print "static int xtrgen_do_request(struct xlog *xl,"
     print "    const unsigned char *data, int len, struct request *req)"
     print "{"
     print "    switch (req->opcode) {"
-    print "\n".join([hdr.xtruss_requestparser() for hdr in hdrs])
+    print indent(6, "\n".join([hdr.xtruss_requestparser() for hdr in hdrs]))
     print "      default: return 0;"
     print "    }"
     print "    return 1;"
@@ -703,7 +709,7 @@ def main():
     print "    const unsigned char *data, int len, struct request *req)"
     print "{"
     print "    switch (req->opcode) {"
-    print "\n".join([hdr.xtruss_replyparser() for hdr in hdrs])
+    print indent(6, "\n".join([hdr.xtruss_replyparser() for hdr in hdrs]))
     print "      default: return 0;"
     print "    }"
     print "    return 1;"
@@ -712,7 +718,7 @@ def main():
     print "static const char *xtrgen_translate_event(int eventtype)"
     print "{"
     print "    switch (eventtype & ~0x80) {"
-    print "".join([hdr.xtruss_eventtranslator() for hdr in hdrs])
+    print indent(6, "".join([hdr.xtruss_eventtranslator() for hdr in hdrs]))
     print "      default:"
     print "        return NULL;"
     print "    }"
@@ -722,14 +728,14 @@ def main():
     print "    const unsigned char *data, int len, int pos)"
     print "{"
     print "    switch (event) {"
-    print "\n".join([hdr.xtruss_eventparser() for hdr in hdrs])
+    print indent(6, "\n".join([hdr.xtruss_eventparser() for hdr in hdrs]))
     print "    }"
     print "}"
     print ""
     print "static const char *xtrgen_translate_error(int errcode)"
     print "{"
     print "    switch (errcode) {"
-    print "\n".join([hdr.xtruss_errortranslator() for hdr in hdrs])
+    print indent(6, "\n".join([hdr.xtruss_errortranslator() for hdr in hdrs]))
     print "      default:"
     print "        return NULL;"
     print "    }"
@@ -739,7 +745,7 @@ def main():
     print "    const unsigned char *data, int len)"
     print "{"
     print "    switch (errcode) {"
-    print "\n".join([hdr.xtruss_errorparser() for hdr in hdrs])
+    print indent(6, "\n".join([hdr.xtruss_errorparser() for hdr in hdrs]))
     print "    }"
     print "}"
 
