@@ -196,14 +196,16 @@ class Struct(Type):
         super(Struct, self).__init__(elem, header)
         self.contents = [ ]
         self.fieldnames = { }
+        pos = self.base
         for subelem in elem:
-            member = StructObjectifier.objectify(subelem, header, self)
+            member = StructObjectifier.objectify(subelem, header, self, pos)
             if member == None:
                 continue
             self.contents.append(member)
-            if hasattr(member, 'name'):
-                self.fieldnames[member.name] = member
-        self.size = self.base + sum([x.size() for x in self.contents])
+            pos += member.size()
+        self.size = pos
+    def register_field(self, field):
+        self.fieldnames[field.name] = field
     def xtruss_structparser(self, offset = None):
         if offset == None: offset = self.base
         ret = ""
@@ -217,9 +219,6 @@ class Struct(Type):
         return ("xlog_param(xl, %s, SETBEGIN);\n" % (name,) +
                 self.xtruss_structparser(offset) +
                 "xlog_set_end(xl);\n")
-    def offsetof(self, field):
-        return self.base + sum([x.size() 
-                        for x in self.contents[:self.contents.index(field)]])
     def get_field(self, fieldname):
         return self.fieldnames[fieldname]
 
@@ -388,7 +387,7 @@ class TypeObjectifier(XMLObjectifier):
     }
 
 class Pad(object):
-    def __init__(self, elem, header, container):
+    def __init__(self, elem, header, container, offset):
         self.align = int(elem.attrib.get("align", 1))
         self.bytes = int(elem.attrib.get("bytes", 0))
     def xtruss_fieldparser(self, offset, structbase, enum=None, altenum=None,
@@ -398,7 +397,7 @@ class Pad(object):
         return self.bytes
 
 class Field(object):
-    def __init__(self, elem, header, container):
+    def __init__(self, elem, header, container, offset):
         self.name = elem.attrib["name"]
         self.container = container
         self.enum = None
@@ -414,22 +413,23 @@ class Field(object):
             self.mask = header.get_type('enum', elem.attrib["mask"])
         if "altmask" in elem.attrib:
             self.altmask = header.get_type('enum', elem.attrib["altmask"])
+        self.offset = offset
+        container.register_field(self)
     def xtruss_fieldparser(self, offset, structbase):
         return self.type.xtruss_fieldparser(c_str(self.name), offset,
                                             structbase,
                                             self.enum, self.altenum, self.mask)
     def xtruss_fetcher(self, structbase):
-        return self.type.xtruss_fetcher(self.container.offsetof(self),
-                                        structbase)
+        return self.type.xtruss_fetcher(self.offset, structbase)
     def size(self):
         return self.type.size
 
 class FD(object):
-    def __init__(self, elem, header, container):
+    def __init__(self, elem, header, container, offset):
         self.name = elem.attrib["name"]
 
 class List(object):
-    def __init__(self, elem, header, container):
+    def __init__(self, elem, header, container, offset):
         self.name = elem.attrib["name"]
         self.type = header.get_type('type', elem.attrib["type"])
         if len(elem):
@@ -484,7 +484,7 @@ class ValueParam(object):
     # A <valueparam> doesn't really give us enough information to
     # properly decode what it's all about, so our decoding will
     # necessarily be a bit rudimentary.
-    def __init__(self, elem, header, container):
+    def __init__(self, elem, header, container, offset):
         self.value_mask_type = header.get_type('type',
                                                elem.attrib["value-mask-type"])
         self.value_mask_name = elem.attrib["value-mask-name"]
@@ -504,16 +504,21 @@ class ValueParam(object):
         return ret
 
 class BaseCase(object):
-    def __init__(self, elem, header, container, key):
+    def __init__(self, elem, header, container, offset, key):
         self.key = key
         self.tests = []
         self.members = []
+        self.offset = offset
+        pos = 0
         for subelem in elem:
             if subelem.tag == "enumref":
                 self.tests.append(header.parse_expression(subelem, container))
             else:
-                self.members.append(
-                    StructObjectifier.objectify(subelem, header, container))
+                member = StructObjectifier.objectify(subelem, header, container,
+                                                offset + pos)
+                self.members.append(member)
+                pos += member.size()
+        self.fullsize = pos
     def xtruss_fieldparser(self, offset, structbase):
         ret = ("if (%s) {\n" % xtruss_expression(self.condition(), structbase))
         for m in self.members:
@@ -522,8 +527,7 @@ class BaseCase(object):
         ret += "}\n"
         return ret
     def size(self):
-        return GenericExpression("%s ? %s : 0", self.condition(),
-                                 sum([m.size() for m in self.members]))
+        return GenericExpression("%s ? %s : 0", self.condition(), self.fullsize)
 
 class BitCase(BaseCase):
     def condition(self):
@@ -535,12 +539,15 @@ class Case(BaseCase):
                       [Op("==", self.key, t) for t in self.tests])
 
 class Switch(object):
-    def __init__(self, elem, header, container):
+    def __init__(self, elem, header, container, offset):
         self.key = header.parse_expression(elem[0], container)
         self.cases = []
+        pos = offset
         for subelem in elem[1:]:
-            self.cases.append(SwitchObjectifier.objectify(subelem, header,
-                                                          container, self.key))
+            case = SwitchObjectifier.objectify(subelem, header,
+                                               container, pos, self.key)
+            self.cases.append(case)
+            pos += case.size()
     def xtruss_fieldparser(self, offset, structbase):
         ret = ""
         for case in self.cases:
