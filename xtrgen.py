@@ -121,11 +121,11 @@ class Header(object):
         return "".join([r.reply.xtruss_replyparser() for r in requests])
     def xtruss_eventtranslator(self):
         events = [e for e in self.types.values() if isinstance(e, Event)]
-        events.sort(key=lambda x: x.number)
+        events.sort(key=lambda x: (x.is_genericevent, x.number))
         return "".join([e.xtruss_eventtranslator() for e in events])
     def xtruss_eventparser(self):
         events = [e for e in self.types.values() if isinstance(e, Event)]
-        events.sort(key=lambda x: x.number)
+        events.sort(key=lambda x: (x.is_genericevent, x.number))
         return "".join([e.xtruss_eventparser() for e in events])
     def xtruss_errortranslator(self):
         errors = [e for e in self.types.values() if isinstance(e, Error)]
@@ -341,7 +341,7 @@ class Event(Struct):
 def EventCopy(elem, header, namespace='event'):
     e = copy(header.get_type(namespace, elem.attrib["ref"], allow_ambig=True))
     e.name = elem.attrib["name"]
-    e.number = elem.attrib["number"]
+    e.number = int(elem.attrib["number"])
     e.displayname = header.extension_name + e.name
     return e
 
