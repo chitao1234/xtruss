@@ -122,19 +122,19 @@ class Header(object):
     def xtruss_eventtranslator(self):
         events = [e for e in self.types.values() if isinstance(e, Event)]
         events.sort(key=lambda x: (x.is_genericevent, x.number))
-        return "".join([e.xtruss_eventtranslator() for e in events])
+        return "".join([e.xtruss_elephanttranslator() for e in events])
     def xtruss_eventparser(self):
         events = [e for e in self.types.values() if isinstance(e, Event)]
         events.sort(key=lambda x: (x.is_genericevent, x.number))
-        return "".join([e.xtruss_eventparser() for e in events])
+        return "".join([e.xtruss_elephantparser() for e in events])
     def xtruss_errortranslator(self):
         errors = [e for e in self.types.values() if isinstance(e, Error)]
         errors.sort(key=lambda x: x.number)
-        return "".join([e.xtruss_errortranslator() for e in errors])
+        return "".join([e.xtruss_elephanttranslator() for e in errors])
     def xtruss_errorparser(self):
         errors = [e for e in self.types.values() if isinstance(e, Error)]
         errors.sort(key=lambda x: x.number)
-        return "".join([e.xtruss_errorparser() for e in errors])
+        return "".join([e.xtruss_elephantparser() for e in errors])
 
 class PrimitiveTypes(Header):
     def __init__(self):
@@ -303,13 +303,32 @@ class Reply(Struct):
         ret += "  break;\n"
         return ret
 
-class Event(Struct):
-    namespace = 'event'
+class Elephant(Struct):
     def __init__(self, elem, header):
-        super(Event, self).__init__(elem, header)
+        super(Elephant, self).__init__(elem, header)
         self.number = int(elem.attrib["number"])
         self.displayname = header.extension_name + self.name
         self.header = header
+    def xtruss_caselabel(self):
+        return ("case %s | %s:\n" %
+                (self.header.c_tag, str(self.number)))
+    def xtruss_elephanttranslator(self):
+        ret = self.xtruss_caselabel()
+        ret += "  return %s;\n" % c_str(self.displayname)
+        return ret
+    def xtruss_elephantparser(self):
+        ret = self.xtruss_caselabel()
+        ret += ("  /* %s */\n" % self.displayname)
+        ret += "  xlog_printf(xl, \"(\");\n"
+        ret += indent(2, self.xtruss_structparser())
+        ret += "  xlog_printf(xl, \")\");\n"
+        ret += "  break;\n"
+        return ret
+
+class Event(Elephant):
+    namespace = 'event'
+    def __init__(self, elem, header):
+        super(Event, self).__init__(elem, header)
         self.is_genericevent = "xge" in elem.attrib
         class EventOffset(int):
             def __add__(self, other):
@@ -325,18 +344,6 @@ class Event(Struct):
         else:
             return ("case %s | %s:\n" %
                     (self.header.c_tag, str(self.number)))
-    def xtruss_eventtranslator(self):
-        ret = self.xtruss_caselabel()
-        ret += "  return %s;\n" % c_str(self.displayname)
-        return ret
-    def xtruss_eventparser(self):
-        ret = self.xtruss_caselabel()
-        ret += ("  /* %s */\n" % self.displayname)
-        ret += "  xlog_printf(xl, \"(\");\n"
-        ret += indent(2, self.xtruss_structparser())
-        ret += "  xlog_printf(xl, \")\");\n"
-        ret += "  break;\n"
-        return ret
 
 def EventCopy(elem, header, namespace='event'):
     e = copy(header.get_type(namespace, elem.attrib["ref"], allow_ambig=True))
@@ -345,29 +352,9 @@ def EventCopy(elem, header, namespace='event'):
     e.displayname = header.extension_name + e.name
     return e
 
-class Error(Struct):
+class Error(Elephant):
     namespace = 'error'
     base = 4
-    def __init__(self, elem, header):
-        super(Error, self).__init__(elem, header)
-        self.number = int(elem.attrib["number"])
-        self.displayname = header.extension_name + self.name
-        self.header = header
-    def xtruss_caselabel(self):
-        return ("case %s | %s:\n" %
-                (self.header.c_tag, str(self.number)))
-    def xtruss_errortranslator(self):
-        ret = self.xtruss_caselabel()
-        ret += "  return %s;\n" % c_str(self.displayname)
-        return ret
-    def xtruss_errorparser(self):
-        ret = self.xtruss_caselabel()
-        ret += ("  /* %s */\n" % self.displayname)
-        ret += "  xlog_printf(xl, \"(\");\n"
-        ret += indent(2, self.xtruss_structparser())
-        ret += "  xlog_printf(xl, \")\");\n"
-        ret += "  break;\n"
-        return ret
 
 def ErrorCopy(elem, header):
     return EventCopy(elem, header, namespace='error')
