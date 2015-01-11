@@ -662,14 +662,6 @@ class GenericExpression(Expression):
                 tuple([xtruss_expression(arg, structbase)
                        for arg in self.args]))
 
-class QueryColon(Expression):
-    def __init__(cond, iftrue, iffalse):
-        self.cond = cond
-        self.iftrue = iftrue
-        self.iffalse = iffalse
-    def xtruss_expression(self, structbase):
-        return "(%s ? %s : %s)" % (self.cond, self.iftrue, self.iffalse)
-
 class ExpressionObjectifier(XMLObjectifier):
     tagmap = {
         "op": Op,
