@@ -594,22 +594,23 @@ class Expression(object):
 class Op(Expression):
     def __init__(self, *args):
         if len(args) == 3:
-            self.op, self.left, self.right = args
+            self.op = args[0]
+            self.args = args[1:]
         else:
             elem, container = args
             self.op = elem.attrib["op"]
-            self.left = Header.parse_expression(elem[0], container)
-            self.right = Header.parse_expression(elem[1], container)
+            self.args = [Header.parse_expression(subelem, container)
+                         for subelem in elem]
     def __add__(self, other):
         # A little bit of constant folding
         if (self.op == "+" and
-            isinstance(self.right, int) and isinstance(other, int)):
-            return self.left + (self.right + other)
+            isinstance(self.args[1], int) and isinstance(other, int)):
+            return self.args[0] + (self.args[1] + other)
         return super(Op, self).__add__(other)
     def xtruss_expression(self, structbase):
-        return "(%s %s %s)" % (xtruss_expression(self.left, structbase),
+        return "(%s %s %s)" % (xtruss_expression(self.args[0], structbase),
                                self.op,
-                               xtruss_expression(self.right, structbase))
+                               xtruss_expression(self.args[1], structbase))
 
 class FieldRef(Expression):
     def __new__(cls, elem, container):
@@ -636,16 +637,16 @@ def EnumRef(elem, container):
 class UnOp(Expression):
     def __init__(self, elem, container):
         self.op = elem.attrib["op"]
-        self.operand = Header.parse_expression(elem[0], container)
+        self.args = [Header.parse_expression(elem[0], container)]
     def xtruss_expression(self, structbase):
         return "(%s %s)" % (self.op,
-                            xtruss_expression(self.operand, structbase))
+                            xtruss_expression(self.args[0], structbase))
 
 class PopCount(Expression):
     def __init__(self, elem, container):
-        self.operand = Header.parse_expression(elem[0], container)
+        self.args = [Header.parse_expression(elem[0], container)]
     def xtruss_expression(self, structbase):
-        return "popcount(%s)" % ( xtruss_expression(self.operand, structbase),)
+        return "popcount(%s)" % ( xtruss_expression(self.args[0], structbase),)
 
 class CVariable(Expression):
     def __init__(self, var):
@@ -672,6 +673,13 @@ class ExpressionObjectifier(XMLObjectifier):
         "unop": UnOp,
         "popcount": PopCount,
     }
+
+def closure(e, structbase):
+    if hasattr(e, 'closure'):
+        return e.closure(structbase)
+    if isinstance(e, int):
+        return e
+    return e.closure(structbase)
 
 def xtruss_expression(e, structbase):
     if hasattr(e, 'xtruss_expression'):
