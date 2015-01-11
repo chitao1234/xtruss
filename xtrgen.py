@@ -451,7 +451,7 @@ class List(object):
             if self.nmembers != None else "", self.type,
             xtruss_expression(offset, structbase))
         ret += "{\n"
-        ret += "    int pos = %s;\n" % xtruss_expression(offset, structbase)
+        ret += "    int lpos = %s;\n" % xtruss_expression(offset, structbase)
         ret += "    int i = 0;\n"
         if self.nmembers != None:
             ret += "    int n = %s;\n" % (
@@ -460,16 +460,16 @@ class List(object):
         if self.nmembers != None:
             ret += "    for (i = 0; i < n; i++) {\n"
         else:
-            ret += "    for (i = 0; pos + %s <= len; i++) {\n" % (
+            ret += "    for (i = 0; lpos + %s <= len; i++) {\n" % (
                 xtruss_expression(self.type.size, structbase),)
         ret += "        sprintf(buf, \"%%s[%%d]\", %s, i);\n" % (
             c_str(self.name),)
         ret += indent(8,
-            self.type.xtruss_fieldparser("buf", CVariable("pos"), structbase))
-        ret += "        pos += %s;\n" % (
+            self.type.xtruss_fieldparser("buf", CVariable("lpos"), structbase))
+        ret += "        lpos += %s;\n" % (
             xtruss_expression(self.type.size, structbase),)
         if self.nmembers == None:
-            ret += "        if (pos + %s < len && xlog_check_list_length(xl))\n" % (xtruss_expression(self.type.size, structbase),)
+            ret += "        if (lpos + %s < len && xlog_check_list_length(xl))\n" % (xtruss_expression(self.type.size, structbase),)
         else:
             ret += "        if (i+1 < n && xlog_check_list_length(xl))\n"
         ret += "            break;\n"
