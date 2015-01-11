@@ -318,19 +318,19 @@ class Event(Struct):
             self.base = CVariable("pos") + 10
         else:
             self.base = CVariable("pos") + EventOffset(1)
-    def xtruss_eventtranslator(self):
+    def xtruss_caselabel(self):
         if self.is_genericevent:
-            ret = ("case %s | GENERICEVENT | %s:\n" %
-                   (self.header.c_tag, str(self.number)))
+            return ("case %s | GENERICEVENT | %s:\n" %
+                    (self.header.c_tag, str(self.number)))
         else:
-            ret = ("case %s | %s:\n" %
-
-                   (self.header.c_tag, str(self.number)))
+            return ("case %s | %s:\n" %
+                    (self.header.c_tag, str(self.number)))
+    def xtruss_eventtranslator(self):
+        ret = self.xtruss_caselabel()
         ret += "  return %s;\n" % c_str(self.displayname)
         return ret
     def xtruss_eventparser(self):
-        ret = ("case %s | %s:\n" %
-               (self.header.c_tag, str(self.number)))
+        ret = self.xtruss_caselabel()
         ret += ("  /* %s */\n" % self.displayname)
         ret += "  xlog_printf(xl, \"(\");\n"
         ret += indent(2, self.xtruss_structparser())
@@ -353,14 +353,15 @@ class Error(Struct):
         self.number = int(elem.attrib["number"])
         self.displayname = header.extension_name + self.name
         self.header = header
+    def xtruss_caselabel(self):
+        return ("case %s | %s:\n" %
+                (self.header.c_tag, str(self.number)))
     def xtruss_errortranslator(self):
-        ret = ("case %s | %s:\n" %
-               (self.header.c_tag, str(self.number)))
+        ret = self.xtruss_caselabel()
         ret += "  return %s;\n" % c_str(self.displayname)
         return ret
     def xtruss_errorparser(self):
-        ret = ("case %s | %s:\n" %
-               (self.header.c_tag, str(self.number)))
+        ret = self.xtruss_caselabel()
         ret += ("  /* %s */\n" % self.displayname)
         ret += "  xlog_printf(xl, \"(\");\n"
         ret += indent(2, self.xtruss_structparser())
