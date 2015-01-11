@@ -88,19 +88,19 @@ class Header(object):
                                     other_header)
     def add_type(self, newtype):
         self.types[(newtype.namespace, newtype.name)] = newtype
-    def get_type(self, namespace, wanttype):
+    def get_type(self, namespace, wanttype, allow_ambig=False):
         if ":" in wanttype:
             headername, typename = wanttype.split(":")
             return self.headers[headername].types[(namespace, typename)]
         gottypes = [ ]
         key = (namespace, wanttype)
-        for header in self.headers.values():
+        for header in sorted(self.headers.values(), key=(lambda x:x != self)):
             #print sorted(header.types.keys())
             if key in header.types:
                 gottypes.append(header.types[key])
         if len(gottypes) == 0:
             raise TypeNotFoundError, (key,)
-        if len(gottypes) > 1:
+        if len(gottypes) > 1 and not allow_ambig:
             raise FormatError, "Type '%s' is ambiguous" % (key,)
         return gottypes[0]
 
@@ -339,7 +339,7 @@ class Event(Struct):
         return ret
 
 def EventCopy(elem, header, namespace='event'):
-    e = copy(header.get_type(namespace, elem.attrib["ref"]))
+    e = copy(header.get_type(namespace, elem.attrib["ref"], allow_ambig=True))
     e.name = elem.attrib["name"]
     e.number = elem.attrib["number"]
     e.displayname = header.extension_name + e.name
