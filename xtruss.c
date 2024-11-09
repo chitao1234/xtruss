@@ -178,11 +178,15 @@ void usage(FILE *fp) {
 }
 
 const char licencemsg[] =
-"xtruss is copyright 1997-2009 Simon Tatham.\n"
+"xtruss is copyright 1997-2021 Simon Tatham.\n"
 "\n"
-"Portions copyright Robert de Bath, Andreas Schultz, Jeroen Massar,\n"
-"Nicolas Barry, Justin Bradford, Ben Harris, Malcolm Smith, Ahmad\n"
-"Khalifa, Colin Watson, and the X Consortium.\n"
+"Portions copyright Robert de Bath, Joris van Rantwijk, Delian\n"
+"Delchev, Andreas Schultz, Jeroen Massar, Wez Furlong, Nicolas Barry,\n"
+"Justin Bradford, Ben Harris, Malcolm Smith, Ahmad Khalifa, Markus\n"
+"Kuhn, Colin Watson, Christopher Staite, Lorenz Diener, Christian\n"
+"Brabandt, Jeff Smith, Pavel Kryukov, Maxim Kuznetsov, Svyatoslav\n"
+"Kuzmich, Nico Williams, Viktor Dukhovni, Josh Dersch, Lars Brinkhoff,\n"
+"and CORE SDI S.A.\n"
 "\n"
 "Permission is hereby granted, free of charge, to any person\n"
 "obtaining a copy of this software and associated documentation files\n"
