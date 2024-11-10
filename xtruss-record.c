@@ -360,30 +360,38 @@ static void xrecord_coroutine(struct xrecord_state *xr,
         /*
          * Wait for our ButtonPress.
          */
-        strbuf_clear(xr->buf);
-        crReadUpTo(xr->buf, 32);
-        if (xr->buf->u[0] == 0) {
-            const char *err = xlog_translate_error(xr->buf->u[1]);
-            if (err)
-                fprintf(stderr, "xtruss: X server returned unexpected %s "
-                        "error\n", err);
-            else
-                fprintf(stderr, "xtruss: X server returned unexpected and "
-                        "unknown error %d\n", xr->buf->u[1]);
-            exit(1);
-        } else if (xr->buf->u[0] == 1) {
-            /* read the rest of the reply packet */
-            crReadUpTo(xr->buf, 32 + 4*GET_32BIT_MSB_FIRST(xr->buf->u + 4));
-            fprintf(stderr, "xtruss: unexpected reply received\n");
-        } else if ((xr->buf->u[0] & 0x7F) != 4) {
-            const char *ev = xlog_translate_event(xr->buf->u[0]);
-            if (ev)
-                fprintf(stderr, "xtruss: unexpected event received (%s)\n",
-                        ev);
-            else
-                fprintf(stderr, "xtruss: unexpected event received (%d)\n",
-                        xr->buf->u[0]);
-            exit(1);
+        while (1) {
+            strbuf_clear(xr->buf);
+            crReadUpTo(xr->buf, 32);
+            if (xr->buf->u[0] == 0) {
+                const char *err = xlog_translate_error(xr->buf->u[1]);
+                if (err)
+                    fprintf(stderr, "xtruss: X server returned unexpected %s "
+                            "error\n", err);
+                else
+                    fprintf(stderr, "xtruss: X server returned unexpected and "
+                            "unknown error %d\n", xr->buf->u[1]);
+                exit(1);
+            } else if (xr->buf->u[0] == 1) {
+                /* read the rest of the reply packet */
+                crReadUpTo(xr->buf, 32 + 4*GET_32BIT_MSB_FIRST(xr->buf->u + 4));
+                fprintf(stderr, "xtruss: unexpected reply received\n");
+            } else if ((xr->buf->u[0] & 0x7F) == 4) {
+                /* That's our ButtonPress */
+                break;
+            } else if ((xr->buf->u[0] & 0x7F) == 34) {
+                /* MappingNotify can be sent unsolicited */
+                continue;
+            } else {
+                const char *ev = xlog_translate_event(xr->buf->u[0]);
+                if (ev)
+                    fprintf(stderr, "xtruss: unexpected event received (%s)\n",
+                            ev);
+                else
+                    fprintf(stderr, "xtruss: unexpected event received (%d)\n",
+                            xr->buf->u[0]);
+                exit(1);
+            }
         }
         xr->clientid = GET_32BIT_MSB_FIRST(xr->buf->u + 16);
 
