@@ -56,7 +56,7 @@ XCBPROTOHDRS = composite damage dpms dri2 screensaver shape sync xc_misc xevie x
 # render      - supported natively
 # res         - nested <list>
 # shm         - supported natively
-# xinput      - <fieldref> to <case> field
+# xinput      - nested <list>
 # xkb         - <popcount>
 #             - <sumof>
 # xprint      - multple <valueparam>s in a message
