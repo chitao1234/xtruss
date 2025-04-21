@@ -2316,8 +2316,8 @@ static void xlog_do_request(struct xlog *xl, const void *vdata, int len)
         xlog_param(xl, "pid", PIXMAP, FETCH32(data, 4));
         xlog_param(xl, "drawable", DRAWABLE, FETCH32(data, 8));
         xlog_param(xl, "depth", DECU, FETCH8(data, 1));
-        xlog_param(xl, "width", DECU, FETCH16(data, 10));
-        xlog_param(xl, "height", DECU, FETCH16(data, 12));
+        xlog_param(xl, "width", DECU, FETCH16(data, 12));
+        xlog_param(xl, "height", DECU, FETCH16(data, 14));
         break;
       case 54:
         xlog_request_name(xl, req, "FreePixmap", true);
