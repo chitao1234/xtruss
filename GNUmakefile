@@ -70,7 +70,7 @@ XCBPROTOFILES = $(patsubst %,$(XCBINCLUDEDIR)/%.xml,$(XCBPROTOHDRS))
 
 uxxtruss.o: xtrgen.c
 xtrgen.c: xtrgen.py $(XCBPROTOFILES)
-	python xtrgen.py $(XCBPROTOFILES) > xtrgen.c
+	python3 xtrgen.py $(XCBPROTOFILES) > xtrgen.c
 
 MANPAGES = xtruss.1
 

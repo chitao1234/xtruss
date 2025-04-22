@@ -1,4 +1,4 @@
-#! /usr/bin/python
+#! /usr/bin/python3
 
 import argparse
 from copy import copy
@@ -606,7 +606,7 @@ class FieldRef(Expression):
         if (elem.text == "length" and
             (isinstance(container, Request) or isinstance(container, Reply))):
             return LengthRef(container)
-        return super(FieldRef, cls).__new__(cls, elem, container)
+        return super(FieldRef, cls).__new__(cls)
     def __init__(self, elem, container):
         self.target = container.get_field(elem.text)
     def xtruss_expression(self, structbase):
