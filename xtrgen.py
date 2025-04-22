@@ -320,9 +320,9 @@ class Elephant(Struct):
     def xtruss_elephantparser(self):
         ret = self.xtruss_caselabel()
         ret += ("  /* %s */\n" % self.displayname)
-        ret += "  xlog_printf(xl, \"(\");\n"
+        ret += "  strbuf_catf(xl->textbuf, \"(\");\n"
         ret += indent(2, self.xtruss_structparser())
-        ret += "  xlog_printf(xl, \")\");\n"
+        ret += "  strbuf_catf(xl->textbuf, \")\");\n"
         ret += "  break;\n"
         return ret
 
