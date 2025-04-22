@@ -9,6 +9,10 @@ simplest way, run these commands in the source directory:
   cmake .
   cmake --build .
 
+If you have Python 3 and the 'xcb-proto' package installed, the build
+system will use them to add support for extra protocol extensions to
+xtruss.
+
 The 'man' page is built using Halibut, from source in the `doc'
 subdirectory. If you aren't using one of our source snapshots, you'll
 need to do this yourself. Halibut can be found at
@@ -50,3 +54,7 @@ recent PuTTY commit id cited in the xtruss git history).
 The xtruss-specific code lives in source files with 'xtruss' in the
 name: xtruss*.c and xtruss*.h in the top-level directory, and
 unix/uxxtruss.c for the Unix-specific part.
+
+The program 'xtrgen.py' converts xcb-proto XML files into additional C
+code for decoding extra X extensions.  That code is then #included
+into xtruss-trace.c.
