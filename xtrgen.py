@@ -194,7 +194,7 @@ class PrimitiveType(ScalarType):
 class Struct(Type):
     base = 0
     def __init__(self, elem, header):
-        super(Struct, self).__init__(elem, header)
+        super().__init__(elem, header)
         self.contents = [ ]
         self.fieldnames = { }
         pos = self.base
@@ -228,13 +228,13 @@ class Union(Struct):
 
 class XIDType(ScalarType):
     def __init__(self, elem, header):
-        super(XIDType, self).__init__(elem, header)
+        super().__init__(elem, header)
         self.xtruss_format = self.name
     size = 4
 
 class XIDUnion(XIDType):
     def __init__(self, elem, header):
-        super(XIDUnion, self).__init__(elem, header)
+        super().__init__(elem, header)
         self.members = [ ]
         for subelem in elem:
             if subelem.tag == "type":
@@ -243,7 +243,7 @@ class XIDUnion(XIDType):
 class Enum(Type):
     namespace = 'enum'
     def __init__(self, elem, header):
-        super(Enum, self).__init__(elem, header)
+        super().__init__(elem, header)
         self.values = { }
         for item in elem:
             if item.tag == "item":
@@ -263,7 +263,7 @@ class Request(Struct):
     namespace = 'request'
     base = 4
     def __init__(self, elem, header):
-        super(Request, self).__init__(elem, header)
+        super().__init__(elem, header)
         self.opcode = int(elem.attrib["opcode"])
         self.reply = None
         replyelem = elem.find("./reply")
@@ -289,7 +289,7 @@ class Reply(Struct):
             return 8 - 1 + other
     base = ReplyOffset(1)
     def __init__(self, elem, header, request):
-        super(Reply, self).__init__(elem, header)
+        super().__init__(elem, header)
         self.request = request
         self.header = header
     def __str__(self):
@@ -306,7 +306,7 @@ class Reply(Struct):
 
 class Elephant(Struct):
     def __init__(self, elem, header):
-        super(Elephant, self).__init__(elem, header)
+        super().__init__(elem, header)
         self.number = int(elem.attrib["number"])
         self.displayname = header.extension_name + self.name
         self.header = header
@@ -329,7 +329,7 @@ class Elephant(Struct):
 class Event(Elephant):
     namespace = 'event'
     def __init__(self, elem, header):
-        super(Event, self).__init__(elem, header)
+        super().__init__(elem, header)
         self.is_genericevent = "xge" in elem.attrib
         class EventOffset(int):
             def __add__(self, other):
@@ -594,7 +594,7 @@ class Op(Expression):
         if (self.op == "+" and
             isinstance(self.args[1], int) and isinstance(other, int)):
             return self.args[0] + (self.args[1] + other)
-        return super(Op, self).__add__(other)
+        return super().__add__(other)
     def xtruss_expression(self, structbase):
         return "(%s %s %s)" % (xtruss_expression(self.args[0], structbase),
                                self.op,
@@ -606,7 +606,7 @@ class FieldRef(Expression):
         if (elem.text == "length" and
             (isinstance(container, Request) or isinstance(container, Reply))):
             return LengthRef(container)
-        return super(FieldRef, cls).__new__(cls)
+        return super().__new__(cls)
     def __init__(self, elem, container):
         self.target = container.get_field(elem.text)
     def xtruss_expression(self, structbase):
