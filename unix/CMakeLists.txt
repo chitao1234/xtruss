@@ -27,5 +27,16 @@ add_executable(xtruss
   ${CMAKE_SOURCE_DIR}/xtruss-proxy.c
   ${CMAKE_SOURCE_DIR}/xtruss-record.c
   ${CMAKE_SOURCE_DIR}/norand.c)
+if(XTRUSS_USING_XTRGEN)
+  target_include_directories(xtruss PRIVATE ${CMAKE_BINARY_DIR})
+  target_sources(xtruss PRIVATE ${CMAKE_BINARY_DIR}/xtruss-generated.c)
+  set_property(
+    SOURCE ${CMAKE_BINARY_DIR}/xtruss-generated.c
+    PROPERTY HEADER_FILE_ONLY ON)
+  set_property(
+    SOURCE ${CMAKE_BINARY_DIR}/xtruss-generated.c
+    PROPERTY GENERATED ON)
+  add_dependencies(xtruss run_xtrgen)
+endif()
 target_link_libraries(xtruss eventloop console network utils crypto)
 installed_program(xtruss)

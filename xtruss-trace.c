@@ -57,9 +57,25 @@ static inline uint32_t GET_24BIT_MSB_FIRST(const void *vp)
  */
 #define KNOWNEXTENSIONS(X) \
     X(EXT_BIGREQUESTS, "BIG-REQUESTS") \
+    X(EXT_COMPOSITE, "Composite") \
+    X(EXT_DAMAGE, "DAMAGE") \
+    X(EXT_DPMS, "DPMS") \
+    X(EXT_DRI2, "DRI2") \
     X(EXT_GENERICEVENT, "Generic Event Extension") \
+    X(EXT_RES, "X-Resource") \
     X(EXT_MITSHM, "MIT-SHM") \
-    X(EXT_RENDER, "RENDER")
+    X(EXT_RENDER, "RENDER") \
+    X(EXT_SCREENSAVER, "MIT-SCREEN-SAVER") \
+    X(EXT_SHAPE, "SHAPE") \
+    X(EXT_SYNC, "SYNC") \
+    X(EXT_XCMISC, "XC-MISC") \
+    X(EXT_XEVIE, "XEVIE") \
+    X(EXT_XF86DRI, "XFree86-DRI") \
+    X(EXT_XF86VIDMODE, "XFree86-VidModeExtension") \
+    X(EXT_XFIXES, "XFIXES") \
+    X(EXT_XINERAMA, "XINERAMA") \
+    X(EXT_SELINUX, "SELinux") \
+    X(EXT_TEST, "XTEST")
 
 /*
  * The number of bits left that the extension number is shifted in
@@ -497,11 +513,17 @@ enum {
     SETBEGIN,
     NOTHING,
     NOTEVENEQUALSIGN,
+    DAMAGE,                            /* DAMAGE extension */
     PICTURE,                           /* RENDER extension */
     PICTFORMAT,                        /* RENDER extension */
     GLYPHSET,                          /* RENDER extension */
     GLYPHABLE,                         /* RENDER extension */
     FIXED,                             /* RENDER extension */
+    COUNTER,                           /* SYNC extension */
+    ALARM,                             /* SYNC extension */
+    FENCE,                             /* SYNC extension */
+    REGION,                            /* XFIXES extension */
+    BARRIER,                           /* XFIXES extension */
     SPECVAL = 0x8000
 };
 
@@ -801,6 +823,9 @@ static void xlog_param(struct xlog *xl, const char *paramname, int type, ...)
               case VISUALID:
                 strbuf_catf(xl->textbuf, "v#%08X", ival);
                 break;
+              case DAMAGE:
+                strbuf_catf(xl->textbuf, "d#%08X", ival);
+                break;
               case PICTURE:
                 strbuf_catf(xl->textbuf, "pc#%08X", ival);
                 break;
@@ -843,6 +868,21 @@ static void xlog_param(struct xlog *xl, const char *paramname, int type, ...)
                  * GLYPHABLE can be FONTABLE or GLYPHSET. Sigh.
                  */
                 strbuf_catf(xl->textbuf, "gsfg#%08X", ival);
+                break;
+              case COUNTER:
+                strbuf_catf(xl->textbuf, "ctr#%08X", ival);
+                break;
+              case ALARM:
+                strbuf_catf(xl->textbuf, "alm#%08X", ival);
+                break;
+              case FENCE:
+                strbuf_catf(xl->textbuf, "fnc#%08X", ival);
+                break;
+              case REGION:
+                strbuf_catf(xl->textbuf, "r#%08X", ival);
+                break;
+              case BARRIER:
+                strbuf_catf(xl->textbuf, "b#%08X", ival);
                 break;
               case EVENTMASK:
                 writemask(xl, ival,
@@ -1071,6 +1111,10 @@ static void xlog_charinfo(struct xlog *xl, const unsigned char *data,
     xlog_param(xl, "attributes", DEC16, FETCH16(data, pos+10));
 }
 
+#ifdef USING_XTRGEN
+#include "xtruss-generated.c"
+#endif
+
 const char *xlog_translate_event(int eventtype)
 {
     switch (eventtype & ~0x80) {
@@ -1143,7 +1187,11 @@ const char *xlog_translate_event(int eventtype)
       case EXT_MITSHM | 0:
         return "ShmCompletion";
       default:
+#ifdef USING_XTRGEN
+        return xtrgen_translate_event(eventtype);
+#else
         return NULL;
+#endif
     }
 }
 
@@ -1603,6 +1651,9 @@ static void xlog_event(struct xlog *xl, const unsigned char *data,
         break;
       default:
         /* unknown event */
+#ifdef USING_XTRGEN
+        xtrgen_event(xl, event, data, len, pos);
+#endif
         break;
     }
 
@@ -4371,6 +4422,11 @@ static void xlog_do_request(struct xlog *xl, const void *vdata, int len)
         break;
 
       default:
+#ifdef USING_XTRGEN
+        if (xtrgen_do_request(xl, data, len, req))
+            /* xtrgen handled it */;
+        else
+#endif
         if (data[0] >= 128) {
             /*
              * Extension opcode.
@@ -5326,7 +5382,12 @@ static void xlog_do_reply(struct xlog *xl, struct request *req,
         break;
 
       default:
-        put_datastr(xl->textbuf, "<unable to decode reply data>");
+#ifdef USING_XTRGEN
+        if (xtrgen_do_reply(xl, data, len, req))
+            /* xtrgen handled it */;
+        else
+#endif
+            put_datastr(xl->textbuf, "<unable to decode reply data>");
         break;
     }
 
@@ -5389,7 +5450,11 @@ const char *xlog_translate_error(int errcode)
       case EXT_RENDER | 4:
         return "BadGlyph";
       default:
-        return NULL;
+#ifdef USING_XTRGEN
+       return xtrgen_translate_error(errcode);
+#else
+       return NULL;
+#endif
     }
 }
 
@@ -5526,6 +5591,9 @@ static void xlog_do_error(struct xlog *xl, struct request *req,
         break;
       default:
         /* UnknownError */
+#ifdef USING_XTRGEN
+        xtrgen_do_error(xl, errcode, data, len);
+#endif
         break;
     }
 

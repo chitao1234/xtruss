@@ -61,15 +61,31 @@ set(extra_dirs)
 # Here we could insert additional platform support if needed
 set(platform unix)
 
-set(XTRUSS_USING_XTRGEN FALSE)
 find_package(Python3 COMPONENTS Interpreter)
 find_package(PkgConfig)
+set(XTRUSS_USING_XTRGEN FALSE)
 if(PKG_CONFIG_FOUND)
   pkg_check_modules(XCBPROTO xcb-proto)
-  if(XCBPROTO_FOUND)
+  if(XCBPROTO_FOUND AND Python3_FOUND)
     set(XTRUSS_USING_XTRGEN TRUE)
     add_compile_definitions(USING_XTRGEN)
     pkg_get_variable(XCBPROTODIR xcb-proto xcbincludedir)
+    set(XTRGEN_SOURCES composite damage dpms dri2 screensaver shape sync
+      xc_misc xevie xf86dri xf86vidmode xfixes xinerama xselinux xtest)
+    list(TRANSFORM XTRGEN_SOURCES PREPEND ${XCBPROTODIR}/)
+    list(TRANSFORM XTRGEN_SOURCES APPEND .xml)
+    add_custom_command(
+      OUTPUT ${CMAKE_BINARY_DIR}/xtruss-generated.c
+      COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/xtrgen.py
+        ${XTRGEN_SOURCES}        
+        > ${CMAKE_BINARY_DIR}/xtruss-generated.c
+      DEPENDS xtrgen.py
+      VERBATIM)
+    add_custom_target(run_xtrgen
+      DEPENDS ${CMAKE_BINARY_DIR}/xtruss-generated.c)
+    set_property(
+      SOURCE ${CMAKE_BINARY_DIR}/xtruss-generated.c
+      PROPERTY HEADER_FILE_ONLY ON)
   endif()
 endif()
 
