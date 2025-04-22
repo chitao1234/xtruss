@@ -275,7 +275,7 @@ class Request(Struct):
     def xtruss_requestparser(self):
         ret = ("case %s | %s:\n" %
                (self.header.c_tag, str(self.opcode)))
-        ret += ("  xlog_request_name(xl, req, %s, TRUE);\n" %
+        ret += ("  xlog_request_name(xl, req, %s, true);\n" %
                 c_str(self.displayname))
         ret += indent(2, self.xtruss_structparser())
         if self.reply:
