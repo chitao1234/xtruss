@@ -64,9 +64,9 @@ XCBPROTOHDRS = composite damage dpms dri2 screensaver shape sync xc_misc xevie x
 # xvmc        - <fd>
 # xv          - <fd>
 
-XCBPROTODIR = xcb-proto
+XCBINCLUDEDIR = xcb-proto/src
 
-XCBPROTOFILES = $(patsubst %,$(XCBPROTODIR)/src/%.xml,$(XCBPROTOHDRS))
+XCBPROTOFILES = $(patsubst %,$(XCBINCLUDEDIR)/%.xml,$(XCBPROTOHDRS))
 
 uxxtruss.o: xtrgen.c
 xtrgen.c: xtrgen.py $(XCBPROTOFILES)
