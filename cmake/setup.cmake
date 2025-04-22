@@ -70,8 +70,40 @@ if(PKG_CONFIG_FOUND)
     set(XTRUSS_USING_XTRGEN TRUE)
     add_compile_definitions(USING_XTRGEN)
     pkg_get_variable(XCBPROTODIR xcb-proto xcbincludedir)
-    set(XTRGEN_SOURCES composite damage dpms dri2 screensaver shape sync
-      xc_misc xevie xf86dri xf86vidmode xfixes xinerama xselinux xtest)
+    set(XTRGEN_SOURCES # Comments explain why headers are not used.
+      # bigreq is supported natively
+      composite
+      damage
+      # dbe was overlooked somehow
+      dpms
+      dri2
+      # dri3 needs <fd>
+      # ge is supported natively
+      # glx needs type="double"
+      # present needs <field type="CARD64">
+      # randr needs nested <list> and four resource types
+      # record needs nested <list> and CONTEXT resources
+      # render is supported natively
+      # res needs nested <list>
+      screensaver
+      shape
+      # shm is supported natively
+      sync
+      xc_misc
+      xevie
+      xf86dri
+      xf86vidmode
+      xfixes
+      xinerama
+      # xinput needs nested <list>
+      # xkb needs <popcount> and <sumof>
+      # xprint needs multiple <valueparam>s in a message
+      # xproto is supported natively
+      xselinux
+      xtest
+      # xvmc needs <fd>
+      # xv needs <fd>
+      )
     list(TRANSFORM XTRGEN_SOURCES PREPEND ${XCBPROTODIR}/)
     list(TRANSFORM XTRGEN_SOURCES APPEND .xml)
     add_custom_command(
