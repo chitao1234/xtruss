@@ -74,7 +74,7 @@ if(PKG_CONFIG_FOUND)
       # bigreq is supported natively
       composite
       damage
-      # dbe was overlooked somehow
+      # dbe needs nested <list>
       dpms
       dri2
       # dri3 needs <fd>
