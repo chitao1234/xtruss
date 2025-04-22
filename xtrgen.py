@@ -10,6 +10,7 @@ import sys
 import operator
 
 import xml.etree.ElementTree as ET
+from functools import reduce
 
 def c_str(s):
     # FIXME
@@ -38,7 +39,7 @@ class Header(object):
         self.include_dir = include_dir
         root = ET.parse(file).getroot()
         if root.tag != "xcb":
-            raise FormatError, "Not an xcb/proto file"
+            raise FormatError("Not an xcb/proto file")
         self.header_name = root.attrib["header"]
         self.headers = { self.header_name: self,
                          "__primitive_types__": PrimitiveTypes() }
@@ -65,7 +66,7 @@ class Header(object):
             except KeyError: pass
         for elem in root:
             load_with_retry(elem)
-        for typename in retryqueue.keys():
+        for typename in list(retryqueue.keys()):
             raise TypeNotFoundError(typename)
 
     def load_elem(self, elem):
@@ -84,7 +85,7 @@ class Header(object):
                 return
             except IOError as e:
                 if e.errno != ENOENT: raise
-        raise HeaderNotFoundError, ("Header '%s' not found on include path" %
+        raise HeaderNotFoundError("Header '%s' not found on include path" %
                                     other_header)
     def add_type(self, newtype):
         self.types[(newtype.namespace, newtype.name)] = newtype
@@ -94,14 +95,14 @@ class Header(object):
             return self.headers[headername].types[(namespace, typename)]
         gottypes = [ ]
         key = (namespace, wanttype)
-        for header in sorted(self.headers.values(), key=(lambda x:x != self)):
+        for header in sorted(list(self.headers.values()), key=(lambda x:x != self)):
             #print sorted(header.types.keys())
             if key in header.types:
                 gottypes.append(header.types[key])
         if len(gottypes) == 0:
-            raise TypeNotFoundError, (key,)
+            raise TypeNotFoundError(key,)
         if len(gottypes) > 1 and not allow_ambig:
-            raise FormatError, "Type '%s' is ambiguous" % (key,)
+            raise FormatError("Type '%s' is ambiguous" % (key,))
         return gottypes[0]
 
     @classmethod
@@ -111,28 +112,28 @@ class Header(object):
     def xtruss_known_extension(self):
         return "X(%s, %s) \\\n" % (self.c_tag, c_str(self.xname))
     def xtruss_requestparser(self):
-        requests = [r for r in self.types.values() if isinstance(r, Request)]
+        requests = [r for r in list(self.types.values()) if isinstance(r, Request)]
         requests.sort(key=lambda x: x.opcode)
         return "".join([r.xtruss_requestparser() for r in requests])
     def xtruss_replyparser(self):
-        requests = [r for r in self.types.values()
+        requests = [r for r in list(self.types.values())
                     if isinstance(r, Request) and r.reply]
         requests.sort(key=lambda x: x.opcode)
         return "".join([r.reply.xtruss_replyparser() for r in requests])
     def xtruss_eventtranslator(self):
-        events = [e for e in self.types.values() if isinstance(e, Event)]
+        events = [e for e in list(self.types.values()) if isinstance(e, Event)]
         events.sort(key=lambda x: (x.is_genericevent, x.number))
         return "".join([e.xtruss_elephanttranslator() for e in events])
     def xtruss_eventparser(self):
-        events = [e for e in self.types.values() if isinstance(e, Event)]
+        events = [e for e in list(self.types.values()) if isinstance(e, Event)]
         events.sort(key=lambda x: (x.is_genericevent, x.number))
         return "".join([e.xtruss_elephantparser() for e in events])
     def xtruss_errortranslator(self):
-        errors = [e for e in self.types.values() if isinstance(e, Error)]
+        errors = [e for e in list(self.types.values()) if isinstance(e, Error)]
         errors.sort(key=lambda x: x.number)
         return "".join([e.xtruss_elephanttranslator() for e in errors])
     def xtruss_errorparser(self):
-        errors = [e for e in self.types.values() if isinstance(e, Error)]
+        errors = [e for e in list(self.types.values()) if isinstance(e, Error)]
         errors.sort(key=lambda x: x.number)
         return "".join([e.xtruss_elephantparser() for e in errors])
 
@@ -250,7 +251,7 @@ class Enum(Type):
                     header.parse_expression(item[0]))
     def xtruss_enum(self):
         return "".join([", %s, %s" % (c_str(n), v)
-                          for n, v in self.values.items()]) + ", (char *)NULL"
+                          for n, v in list(self.values.items())]) + ", (char *)NULL"
 
 # This is called (and named) as though it were a constructor.
 def TypeDef(elem, header):
@@ -686,63 +687,63 @@ def main():
 
     hdrs = [Header(s, [path.dirname(s)] + cfg.include_dir) for s in cfg.source]
 
-    print "/* Make sure this is in KNOWNEXTENSIONS:"
-    print indent(4, "".join([hdr.xtruss_known_extension() for hdr in hdrs]))
-    print " */"
-    print ""
-    print "static int xtrgen_do_request(struct xlog *xl,"
-    print "    const unsigned char *data, int len, struct request *req)"
-    print "{"
-    print "    switch (req->opcode) {"
-    print indent(6, "".join([hdr.xtruss_requestparser() for hdr in hdrs])),
-    print "      default: return 0;"
-    print "    }"
-    print "    return 1;"
-    print "}"
-    print ""
-    print "static int xtrgen_do_reply(struct xlog *xl,"
-    print "    const unsigned char *data, int len, struct request *req)"
-    print "{"
-    print "    switch (req->opcode) {"
-    print indent(6, "".join([hdr.xtruss_replyparser() for hdr in hdrs])),
-    print "      default: return 0;"
-    print "    }"
-    print "    return 1;"
-    print "}"
-    print ""
-    print "static const char *xtrgen_translate_event(int eventtype)"
-    print "{"
-    print "    switch (eventtype & ~0x80) {"
-    print indent(6, "".join([hdr.xtruss_eventtranslator() for hdr in hdrs])),
-    print "      default:"
-    print "        return NULL;"
-    print "    }"
-    print "}"
-    print ""
-    print "static void xtrgen_event(struct xlog *xl, int event,"
-    print "    const unsigned char *data, int len, int pos)"
-    print "{"
-    print "    switch (event) {"
-    print indent(6, "".join([hdr.xtruss_eventparser() for hdr in hdrs])),
-    print "    }"
-    print "}"
-    print ""
-    print "static const char *xtrgen_translate_error(int errcode)"
-    print "{"
-    print "    switch (errcode) {"
-    print indent(6, "".join([hdr.xtruss_errortranslator() for hdr in hdrs])),
-    print "      default:"
-    print "        return NULL;"
-    print "    }"
-    print "}"
-    print ""
-    print "static void xtrgen_do_error(struct xlog *xl, int errcode,"
-    print "    const unsigned char *data, int len)"
-    print "{"
-    print "    switch (errcode) {"
-    print indent(6, "".join([hdr.xtruss_errorparser() for hdr in hdrs])),
-    print "    }"
-    print "}"
+    print("/* Make sure this is in KNOWNEXTENSIONS:")
+    print(indent(4, "".join([hdr.xtruss_known_extension() for hdr in hdrs])))
+    print(" */")
+    print("")
+    print("static int xtrgen_do_request(struct xlog *xl,")
+    print("    const unsigned char *data, int len, struct request *req)")
+    print("{")
+    print("    switch (req->opcode) {")
+    print(indent(6, "".join([hdr.xtruss_requestparser() for hdr in hdrs])), end=' ')
+    print("      default: return 0;")
+    print("    }")
+    print("    return 1;")
+    print("}")
+    print("")
+    print("static int xtrgen_do_reply(struct xlog *xl,")
+    print("    const unsigned char *data, int len, struct request *req)")
+    print("{")
+    print("    switch (req->opcode) {")
+    print(indent(6, "".join([hdr.xtruss_replyparser() for hdr in hdrs])), end=' ')
+    print("      default: return 0;")
+    print("    }")
+    print("    return 1;")
+    print("}")
+    print("")
+    print("static const char *xtrgen_translate_event(int eventtype)")
+    print("{")
+    print("    switch (eventtype & ~0x80) {")
+    print(indent(6, "".join([hdr.xtruss_eventtranslator() for hdr in hdrs])), end=' ')
+    print("      default:")
+    print("        return NULL;")
+    print("    }")
+    print("}")
+    print("")
+    print("static void xtrgen_event(struct xlog *xl, int event,")
+    print("    const unsigned char *data, int len, int pos)")
+    print("{")
+    print("    switch (event) {")
+    print(indent(6, "".join([hdr.xtruss_eventparser() for hdr in hdrs])), end=' ')
+    print("    }")
+    print("}")
+    print("")
+    print("static const char *xtrgen_translate_error(int errcode)")
+    print("{")
+    print("    switch (errcode) {")
+    print(indent(6, "".join([hdr.xtruss_errortranslator() for hdr in hdrs])), end=' ')
+    print("      default:")
+    print("        return NULL;")
+    print("    }")
+    print("}")
+    print("")
+    print("static void xtrgen_do_error(struct xlog *xl, int errcode,")
+    print("    const unsigned char *data, int len)")
+    print("{")
+    print("    switch (errcode) {")
+    print(indent(6, "".join([hdr.xtruss_errorparser() for hdr in hdrs])), end=' ')
+    print("    }")
+    print("}")
 
 try:
     main()
