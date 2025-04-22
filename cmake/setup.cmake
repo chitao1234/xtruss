@@ -61,6 +61,18 @@ set(extra_dirs)
 # Here we could insert additional platform support if needed
 set(platform unix)
 
+set(XTRUSS_USING_XTRGEN FALSE)
+find_package(Python3 COMPONENTS Interpreter)
+find_package(PkgConfig)
+if(PKG_CONFIG_FOUND)
+  pkg_check_modules(XCBPROTO xcb-proto)
+  if(XCBPROTO_FOUND)
+    set(XTRUSS_USING_XTRGEN TRUE)
+    add_compile_definitions(USING_XTRGEN)
+    pkg_get_variable(XCBPROTODIR xcb-proto xcbincludedir)
+  endif()
+endif()
+
 include(cmake/platforms/${platform}.cmake)
 
 include_directories(
