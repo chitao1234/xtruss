@@ -101,7 +101,10 @@ class Header(object):
                 gottypes.append(header.types[key])
         if len(gottypes) == 0:
             raise TypeNotFoundError(key,)
-        if len(gottypes) > 1 and not allow_ambig:
+        # The xcb-proto spec says that most uses of type names aren't allowed
+        # to be ambiguous.  But some of them are anyway, so until we have
+        # a nice way to emit non-fatal warnings, this check is disabled.
+        if len(gottypes) > 1 and not allow_ambig and False:
             raise FormatError("Type '%s' is ambiguous" % (key,))
         return gottypes[0]
 
