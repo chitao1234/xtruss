@@ -174,8 +174,12 @@ const char usagemsg[] =
 "         xtruss --licence      display the (MIT) licence text\n"
 ;
 
-void usage(FILE *fp) {
-    fputs(usagemsg, fp);
+void usage(void) {
+    fputs(usagemsg, stdout);
+}
+
+void suggest_help(void) {
+    fprintf(stderr, "xtruss: try --help for more information\n");
 }
 
 const char licencemsg[] =
@@ -284,7 +288,7 @@ void xtruss_cmdline(xtruss_state *xs, int argc, char **argv)
 
         if (doing_opts && *p == '-') {
             if (!strcmp(p, "--help") || !strcmp(p, "-help")) {
-                usage(stdout);
+                usage();
                 exit(0);
             }
             if (!strcmp(p, "--version") || !strcmp(p, "-version")) {
@@ -304,6 +308,7 @@ void xtruss_cmdline(xtruss_state *xs, int argc, char **argv)
                 else {
                     fprintf(stderr, "xtruss: option \"%s\" expects an"
                             " argument\n", p);
+                    suggest_help();
                     exit(1);
                 }
 
@@ -316,6 +321,7 @@ void xtruss_cmdline(xtruss_state *xs, int argc, char **argv)
                 else {
                     /* no GNU-style long options currently supported */
                     fprintf(stderr, "xtruss: unknown option '%s'\n", p);
+                    suggest_help();
                     exit(1);
                 }
 
@@ -340,6 +346,7 @@ void xtruss_cmdline(xtruss_state *xs, int argc, char **argv)
                     } else {
                         fprintf(stderr, "xtruss: option '-%c' expects an"
                                 " argument\n", c);
+                        suggest_help();
                         exit(1);
                     }
                     switch (c) {
@@ -378,6 +385,7 @@ void xtruss_cmdline(xtruss_state *xs, int argc, char **argv)
                             if (!parse_hex(val, &xs->xrclientid)) {
                                 fprintf(stderr, "xtruss: invalid argument '%s'"
                                         " to option '-p'\n", val);
+                                suggest_help();
                                 exit(1);
                             }
                             xs->xrexit = true;
@@ -503,6 +511,7 @@ void xtruss_cmdline(xtruss_state *xs, int argc, char **argv)
                     break;
                   default:
                     fprintf(stderr, "xtruss: unknown option '-%c'\n", c);
+                    suggest_help();
                     exit(1);
                 }
             }
@@ -517,14 +526,14 @@ void xtruss_cmdline(xtruss_state *xs, int argc, char **argv)
     int nmodes = xs->xrecord + xs->proxy_only + (xs->subcommand != 0);
     if (nmodes == 0) {
         fprintf(stderr, "xtruss: must specify a command to run, or -p\n");
-        usage(stderr);
+        suggest_help();
         exit(1);
     }
 
     if (nmodes > 1) {
         fprintf(stderr, "xtruss: must specify exactly one of -p, -P and"
                 " a command\n");
-        usage(stderr);
+        suggest_help();
         exit(1);
     }
 }
