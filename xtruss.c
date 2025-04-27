@@ -167,6 +167,7 @@ const char usagemsg[] =
 "         -R                    also give raw hex dump of session traffic\n"
 "         -C                    unconditionally prefix client id to every line\n"
 "         -A                    do not load existing atoms on startup in -p mode\n"
+"         -t                    print timestamps (-tt, -ttt change format)\n"
 "         -display <display>    specify X display (overrides $DISPLAY)\n"
 "   also: xtruss --version      report version number\n"
 "         xtruss --help         display this help text\n"
