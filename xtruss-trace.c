@@ -370,6 +370,33 @@ static void xlog_new_line(struct xlog *xl)
         fflush(xl->xs->outfp);
         xl->xs->currreq = NULL;
     }
+    switch (xl->xs->timestamp_type) {
+      case TIMESTAMP_NONE:
+        break;
+      case TIMESTAMP_HHMMSS: {
+        struct time_us t = gettime_us();
+        struct tm tm = *localtime(&t.seconds);
+        char buf[32];
+        strftime(buf, sizeof(buf), "%H:%M:%S ", &tm);
+        fputs(buf, xl->xs->outfp);
+        break;
+      }
+      case TIMESTAMP_HHMMSS_MICRO: {
+        struct time_us t = gettime_us();
+        struct tm tm = *localtime(&t.seconds);
+        char buf[32];
+        strftime(buf, sizeof(buf), "%H:%M:%S", &tm);
+        fprintf(xl->xs->outfp, "%s.%06u ", buf, t.micros);
+        break;
+      }
+      case TIMESTAMP_UNIX_MICRO: {
+        struct time_us t = gettime_us();
+        fprintf(xl->xs->outfp, "%lld.%06u ", (long long)t.seconds, t.micros);
+        break;
+      }
+      case TIMESTAMP_TYPE_LIMIT:
+        unreachable("command-line parser isn't supposed to set this value");
+    }
     if (xl->xs->print_client_ids) {
         if ((xl->clientid & 0xFFFF0000U) == 0xFFFF0000U)
             fprintf(xl->xs->outfp, "new-%04x: ", xl->clientid & 0xFFFFU);

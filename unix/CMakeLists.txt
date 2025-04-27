@@ -1,6 +1,8 @@
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
 add_sources_from_current_dir(utils
+  # xtruss's own addition
+  utils/gettime_us.c
   utils/block_signal.c
   utils/cloexec.c
   utils/dputs.c

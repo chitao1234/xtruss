@@ -6,6 +6,14 @@ bool in_set(struct set *s, const char *string);
 
 struct xtruss_platform;
 
+typedef enum TimestampType {
+    TIMESTAMP_NONE,                    /* no timestamp */
+    TIMESTAMP_HHMMSS,                  /* e.g. 10:46:55 */
+    TIMESTAMP_HHMMSS_MICRO,            /* e.g. 10:46:55.123456 */
+    TIMESTAMP_UNIX_MICRO,              /* e.g. 1745750815.123456 */
+    TIMESTAMP_TYPE_LIMIT
+} TimestampType;
+
 typedef struct xtruss_state xtruss_state;
 struct xtruss_state {
     Conf *conf;
@@ -21,6 +29,7 @@ struct xtruss_state {
 
     bool xrecord, xrselectclient, xrskipatoms, xrexit;
     unsigned xrclientid;
+    TimestampType timestamp_type;
 
     FILE *outfp;
     bool outfp_needs_closing;
@@ -45,6 +54,13 @@ void xtruss_proxy_start(xtruss_state *xs);
 
 /* Provided by the platform-specific module */
 void xtruss_start_subprocess(xtruss_state *xs);
+
+/* In the platform's utils subdir */
+struct time_us {
+    time_t seconds;
+    unsigned micros;
+};
+struct time_us gettime_us(void);
 
 struct xlog;
 typedef enum XLogType {
