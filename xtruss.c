@@ -496,6 +496,9 @@ void xtruss_cmdline(xtruss_state *xs, int argc, char **argv)
                   case 'A':
                     xs->xrskipatoms = true;
                     break;
+                  default:
+                    fprintf(stderr, "xtruss: unknown option '-%c'\n", c);
+                    exit(1);
                 }
             }
             /* Configure mindisplaynum */
